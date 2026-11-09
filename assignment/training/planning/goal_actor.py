@@ -13,7 +13,10 @@ from assignment.training.training.jepa import amp_dtype, load_model
 
 CANDIDATES = {'A1': 1, 'A2': 16, 'A3': 16, 'A4-16': 16, 'A4-32': 32,
               'A4-32-T1': 32, 'A4-32-T2': 32, 'A4-32-T1-L4': 32,
-              'A4-32-T1-H8': 32, 'A4-32-T1-H12': 32, 'A4-32-T1-L4-HOLD': 32,
+              'A4-32-T1-H8': 32, 'A4-32-T1-H12': 32,
+              'A4-32-T1-L4-HOLD': 32, 'A4-32-T1-HOLD-MEAN': 32,
+              'A4-32-T1-HOLD-WORST': 32, 'A4-32-T1-IDLE': 32,
+              'A4-32-T1-LOWACT': 32, 'A4-32-T1-GATED': 32,
               'A5-16': 16, 'A5-32': 32}
 MODES = tuple(CANDIDATES)
 SWITCH_TAU = .25
@@ -26,9 +29,24 @@ TRAJECTORY_SPECS = {
     'A4-32-T1-H8': ('block8', .25),
     'A4-32-T1-H12': ('block12', .25),
     'A4-32-T1-L4-HOLD': ('late4_mean', .25),
+    # Both clean hold variants are exactly T1 until the latch activates.
+    'A4-32-T1-HOLD-MEAN': ('block16', .25),
+    'A4-32-T1-HOLD-WORST': ('block16', .25),
+    'A4-32-T1-IDLE': ('block16', .25),
+    'A4-32-T1-LOWACT': ('block16', .25),
+    'A4-32-T1-GATED': ('block16', .25),
 }
-HOLD_CONFIRMATIONS = 2
+HOLD_RULES = {
+    'A4-32-T1-L4-HOLD': 'late4_mean',
+    'A4-32-T1-HOLD-MEAN': 'late4_mean',
+    'A4-32-T1-HOLD-WORST': 'late4_mean_plus_worst',
+    'A4-32-T1-IDLE': 'idle',
+    'A4-32-T1-LOWACT': 'lowest_action',
+    'A4-32-T1-GATED': 'quality_gated_lowest_action',
+}
 SCORE_EPS = 1e-8
+HOLD_CONFIRMATIONS = 2
+GATED_COST_MARGIN = .05
 
 
 @dataclass
@@ -46,6 +64,10 @@ class Selection:
     retention_rule: str | None = None
     arrival_time_weight: float | None = None
     terminal_weight: float | None = None
+    terminal_block: int | None = None
+    late_window: int | None = None
+    hold_mode: bool = False
+    hold_rule: str | None = None
     selection_rule: str = 'active_min'
     lookahead_used: bool = False
     fallback: str | None = None
@@ -65,13 +87,15 @@ class Selection:
                     selection_cost=[v if np.isfinite(v) else None for v in costs],
                     q=values(self.q), r=values(self.r), eligible=values(self.eligible),
                     arrival_time_weight=self.arrival_time_weight, terminal_weight=self.terminal_weight,
-                    retention_rule=self.retention_rule,
+                    terminal_block=self.terminal_block, late_window=self.late_window,
+                    retention_rule=self.retention_rule, hold_mode=self.hold_mode,
+                    hold_rule=self.hold_rule,
                     lookahead_used=self.lookahead_used, fallback=self.fallback,
                     selection_rule='active_first_lookahead' if self.lookahead_used else self.selection_rule)
 
 
 def select_candidate(active_distances, mode, threshold, next_distances=None, next_threshold=None,
-                     hold_active=False):
+                     final_goal=False, hold=False, action_effort=None):
     """Pure selection over *future* distances [N,16]; ties retain the earliest candidate.
 
     next_distances contains only each candidate's terminal distance to next goal.
@@ -102,34 +126,64 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
         arrival_objective = normalized+time_cost
         arrival_value, arrival = arrival_objective.min(-1)
         retention_rule, terminal_weight = TRAJECTORY_SPECS[mode]
-        if retention_rule == 'block8':
-            retention = normalized[:, 7]
-            retention_raw = active_distances[:, 7]
+        terminal_block, late_window = HORIZON, 1
+        retention = normalized[:, -1]
+        retention_raw = active_distances[:, -1]
+        if retention_rule == 'late4_mean':
+            late_window = 4
+            retention = normalized[:, -late_window:].mean(-1)
+            retention_raw = active_distances[:, -late_window:].mean(-1)
+        elif retention_rule == 'block8':
+            terminal_block = 8
+            retention = normalized[:, terminal_block-1]
+            retention_raw = active_distances[:, terminal_block-1]
         elif retention_rule == 'block12':
-            retention = normalized[:, 11]
-            retention_raw = active_distances[:, 11]
-        elif retention_rule == 'late4_mean':
-            retention = normalized[:, -4:].mean(-1)
-            retention_raw = active_distances[:, -4:].mean(-1)
-        else:
-            retention = normalized[:, -1]
-            retention_raw = active_distances[:, -1]
-        if hold_active:
-            if mode != 'A4-32-T1-L4-HOLD':
-                raise ValueError('hold_active is only valid for the hold mode')
-            selection.cost = retention
-            selection.selection_rule = 'trajectory_hold_late4_mean'
+            terminal_block = 12
+            retention = normalized[:, terminal_block-1]
+            retention_raw = active_distances[:, terminal_block-1]
+        if hold:
+            if mode not in HOLD_RULES:
+                raise ValueError('hold is only valid for a hold mode')
+            late, late_raw = normalized[:, -4:], active_distances[:, -4:]
+            if HOLD_RULES[mode] == 'idle':
+                selection.cost = torch.zeros_like(arrival_value)
+                selection.best = 0
+            elif HOLD_RULES[mode] in ('lowest_action', 'quality_gated_lowest_action'):
+                if (action_effort is None or action_effort.shape != arrival_value.shape
+                        or not torch.isfinite(action_effort).all() or (action_effort < 0).any()):
+                    raise ValueError('Post-goal low-action modes require finite nonnegative action effort [N]')
+                if HOLD_RULES[mode] == 'quality_gated_lowest_action':
+                    t1_cost = arrival_value+terminal_weight*retention
+                    eligible = t1_cost <= t1_cost.min()+GATED_COST_MARGIN
+                    selection.eligible = eligible
+                    selection.cost = action_effort.masked_fill(~eligible, float('inf'))
+                else:
+                    selection.cost = action_effort
+                selection.best = int(selection.cost.argmin())
+            elif HOLD_RULES[mode] == 'late4_mean_plus_worst':
+                selection.cost = late.mean(-1)+.25*late.max(-1).values
+                retention_raw = late_raw.mean(-1)+.25*late_raw.max(-1).values
+            else:
+                selection.cost = late.mean(-1)
+                retention_raw = late_raw.mean(-1)
+            selection.selection_rule = 'confirmed_final_goal_hold'
+            selection.hold_mode = True
+            selection.hold_rule = HOLD_RULES[mode]
+            selection.late_window = 4
         else:
             selection.cost = arrival_value+terminal_weight*retention
             selection.selection_rule = ('trajectory_arrival_terminal' if retention_rule == 'block16'
                                         else 'trajectory_arrival_retention')
-        selection.best = int(selection.cost.argmin())
+        if not (hold and HOLD_RULES[mode] == 'idle'):
+            selection.best = int(selection.cost.argmin())
         selection.arrival = arrival+1
         selection.terminal = active_distances[:, -1]
         selection.retention = retention_raw
         selection.retention_rule = retention_rule
         selection.arrival_time_weight = ARRIVAL_TIME_WEIGHT
         selection.terminal_weight = terminal_weight
+        selection.terminal_block = terminal_block
+        selection.late_window = late_window
         return selection
     if mode == 'A2':
         return selection
@@ -241,8 +295,9 @@ class GoalActorAgent:
         if seed is not None:
             self.generator.manual_seed(int(seed))
         self.frames, self.executed, self.index = [], [], 0
-        self.hold_streak, self.hold_latched = 0, False
         self.goals = self.gap = self.thresholds = self.last_trace = None
+        self.final_close_streak = 0
+        self.hold_latched = False
         self.decision = 0
         self.setup_calls = dict(encoder=int(encoded is not None), policy=0, predictor=0)
         self.total_calls = dict(encoder=0, policy=0, policy_velocity=0, action_encoder=0, wm_rollout=0, predictor=0)
@@ -279,11 +334,12 @@ class GoalActorAgent:
         previous = self.index
         switches = self._advance_goal(z)
         active = self.goals[self.index]
-        observed_distance = (z-active).square().sum()
-        if self.mode == 'A4-32-T1-L4-HOLD':
-            close_to_final = self.index == len(self.goals)-1 and observed_distance < self.thresholds[self.index]
-            self.hold_streak = self.hold_streak+1 if close_to_final else 0
-            self.hold_latched = self.hold_latched or self.hold_streak >= HOLD_CONFIRMATIONS
+        final_distance = (z-active).square().sum()
+        if self.mode in HOLD_RULES and self.index == len(self.goals)-1:
+            self.final_close_streak = self.final_close_streak+1 if final_distance < self.thresholds[self.index] else 0
+            self.hold_latched = self.hold_latched or self.final_close_streak >= HOLD_CONFIRMATIONS
+        else:
+            self.final_close_streak = 0
         self.frames = (self.frames+[z])[-self.encoder.cfg.context:]
         n = self.candidates
         current = ((z-self.z_mean)/self.z_std)[None, None].expand(n, 1, -1)
@@ -322,21 +378,28 @@ class GoalActorAgent:
                 next_distances = (imagined[:, -1].float()-self.goals[self.index+1]).square().sum(-1)
                 next_threshold = self.thresholds[self.index+1]
             selection = select_candidate(distances, self.mode, self.thresholds[self.index],
-                                         next_distances, next_threshold, hold_active=self.hold_latched)
+                                         next_distances, next_threshold,
+                                         final_goal=self.index == len(self.goals)-1,
+                                         hold=self.hold_latched,
+                                         action_effort=raw[:, 0].square().mean(-1))
             selected, choice = selection.best, selection.trace()
             calls.update(action_encoder=1, wm_rollout=1, predictor=HORIZON)
-        block = raw[selected, 0].reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
+        idle = self.hold_latched and HOLD_RULES.get(self.mode) == 'idle'
+        chosen_raw = torch.zeros_like(raw[selected, 0]) if idle else raw[selected, 0]
+        chosen_normalized = (chosen_raw-self.a_mean)/self.a_std
+        block = chosen_raw.reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
         if self.encoder.cfg.context > 1:
-            self.executed = (self.executed+[normalized[selected, 0].clone()])[-(self.encoder.cfg.context-1):]
+            self.executed = (self.executed+[chosen_normalized.clone()])[-(self.encoder.cfg.context-1):]
         for key, count in calls.items():
             self.total_calls[key] += count
         self.last_trace = dict(
             decision=self.decision, mode=self.mode, active_index_before=previous, active_index=self.index,
             next_index=self.index+1 if self.index+1 < len(self.goals) else None,
-            goal_distance=float(observed_distance), goal_threshold=float(self.thresholds[self.index]),
+            goal_distance=float((z-active).square().sum()), goal_threshold=float(self.thresholds[self.index]),
             next_goal_threshold=float(self.thresholds[self.index+1]) if self.index+1 < len(self.goals) else None,
+            final_close_streak=self.final_close_streak, hold_latched=self.hold_latched,
+            selected_action_effort=float(chosen_raw.square().mean()),
             switches=switches, candidates=n, generated_blocks=HORIZON, execute_blocks=1,
-            hold_streak=self.hold_streak, hold_latched=self.hold_latched,
             calls=calls, **choice,
             timings_s=dict(encoder=encoded_at-start, policy=policy_end-policy_start, predictor=predictor_s))
         self._sync()

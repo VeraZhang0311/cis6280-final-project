@@ -1,89 +1,85 @@
-# T1 retention follow-up experiment
+# Clean T1 hold experiment
 
-Date: 2026-11-06. Status: implementation and deterministic tests complete;
-closed-loop GPU results pending.
+Date: 2026-11-08. Status: implementation and deterministic verification in
+progress; closed-loop GPU results pending.
 
-## Motivation
+## Motivation and previous evidence
 
-The locked single-scene screen showed the same four-box peak for v2 A4-32 and
-T1, but final counts of one and three respectively. T1 therefore improved
-retention without producing official success. T2 showed that simply doubling
-the block-16 coefficient to 0.50 was harmful. This follow-up tests whether the
-remaining failure is caused by a noisy single long-horizon endpoint and whether
-an explicitly bounded final-goal hold state prevents post-completion damage.
+On the locked scene `100038`, seed `0`, T1 reached four boxes and finished with
+three, compared with four and one for v2 A4-32. The first retention follow-up
+did not improve T1:
 
-## Locked controls
+| Group | Peak | Final | Interpretation |
+| --- | ---: | ---: | --- |
+| `A4-32-T1` | 4 | 3 | retained reference |
+| `A4-32-T1-L4` | 2 | 1 | late-four averaging damaged approach behavior |
+| `A4-32-T1-H8` | 0 | 0 | intermediate endpoint was a poor selector |
+| `A4-32-T1-H12` | 0 | 0 | intermediate endpoint was a poor selector |
+| `A4-32-T1-L4-HOLD` | 2 | 1 | never reached the target, so Hold was not tested |
+
+The L4-HOLD group inherited L4 before confirmation. It therefore failed before
+the hold state could activate and cannot establish whether a post-completion
+hold state is useful.
+
+## Locked second experiment
 
 Every group uses the released 120k A4 goal actor, original frozen WM, official
-dense goals, 32 independently sampled candidates, 16 generated and imagined
-blocks, ten flow-velocity evaluations, real-observation-only goal switching,
-one executed block, and the same policy seed. No model parameter is updated.
+dense goals, 32 candidates, 16 generated and imagined blocks, ten flow velocity
+evaluations, real-observation-only goal switching, one executed block, and the
+same scene and policy seed.
 
-| Group | Retention term or state change |
-| --- | --- |
-| `A4-32` | v2 minimum distance over blocks 1–16. |
-| `A4-32-T1` | Retained T1: arrival/time score plus `0.25 * d[16]`. |
-| `A4-32-T1-L4` | Replace `d[16]` with `mean(d[13:16])`. |
-| `A4-32-T1-H8` | Replace `d[16]` with `d[8]`. |
-| `A4-32-T1-H12` | Replace `d[16]` with `d[12]`. |
-| `A4-32-T1-L4-HOLD` | Use T1-L4 normally; after hold confirmation, minimize only `mean(d[13:16])`. |
+| Group | Before confirmation | After confirmation |
+| --- | --- | --- |
+| `A4-32-T1` | retained T1 | retained T1 |
+| `A4-32-T1-HOLD-MEAN` | **exact retained T1** | minimize normalized mean distance over blocks 13–16 |
+| `A4-32-T1-HOLD-WORST` | **exact retained T1** | late-four mean + `0.25 *` late-four maximum |
 
-All distances are normalized by the active reference gap. L4, H8, and H12 keep
-the T1 arrival-time weight `0.05` and retention weight `0.25`. Exact ties keep
-the earliest candidate.
+The two experimental groups must produce exactly the same candidate costs and
+selected candidate as T1 before their latch activates. This is checked by a
+deterministic unit test. No L4, H8, H12, stage-dependent weight, different
+candidate count, or different rollout horizon is present during approach.
 
 ## Hold state machine
 
-The hold variant enters its latched state only when both conditions are true
-for two consecutive planning decisions:
+The latch activates only after two consecutive planning decisions satisfy both:
 
 1. the active reference is the final official subgoal; and
-2. the current **real observation** satisfies the existing strict final-goal
-   threshold `distance < 0.25 * reference_gap`.
+2. the current **real observation** has strict latent distance below
+   `0.25 * ||g_final - g_previous||^2`.
 
-Before confirmation it is identical to T1-L4. After confirmation it minimizes
-the late-four mean and stays latched for the rest of the episode. It does not
-read simulator truth, box count, placement count, reward, or success. Traces
-record `hold_streak`, `hold_latched`, the retention rule, every candidate's
-retention distance, and the selected cost.
+The latch remains active for the rest of the episode. It reads no simulator
+truth, box count, placement count, reward, or success. Traces record the
+confirmation streak, latch state, hold rule, candidate retention distances,
+selection costs, and selected candidate.
 
-This is a conservative first hold test. It intentionally does not add action
-energy or latent-motion penalties, because those would introduce additional
-weights and prevent attribution of the first result.
+## Decision rule
 
-## Evaluation order
+This is a debugging screen on one scene, not final evidence.
 
-1. Run the persistent Colab screen on scene `100038`, sample seed `0`, full
-   1795-step horizon. This is a debugging screen, not final evidence.
-2. If a variant improves final retention without reducing peak count, freeze it
-   before a paired multi-scene run.
-3. Confirm on the existing development-scene list with seeds `0 2 3`. Do not
-   change formulas after inspecting confirmation results.
+- Promote a hold variant only if it preserves T1's peak of four and improves
+  final boxes or official success.
+- If neither variant activates, inspect the real-observation confirmation trace;
+  do not change the hold cost based on a non-activated run.
+- If both activate but reduce final boxes, retain T1 and stop this hypothesis.
+- If one succeeds, freeze it before a paired multi-scene run. Do not tune it on
+  the confirmation scenes.
 
-Primary metrics are mean final boxes, official success, and four-box retention
-`P(final >= 4 | peak >= 4)`. Secondary metrics are mean peak boxes, peak-to-final
-loss, third-to-fourth conversion, and mean/P95 decision time. Comparisons are
-paired by scene and seed and bootstrapped by scene when more than one scene is
-available.
+Primary metrics are final boxes, success, target retention
+`P(final >= 4 | peak >= 4)`, number and first step of hold activations, and
+peak-to-final loss. Peak boxes and decision latency are guardrails.
+# Low-intervention feasibility follow-up (local only, 2026-11-09)
 
-## Local verification
+The clean Hold experiment reached four boxes in every group, but both post-confirmation
+latent-tracking variants finished with one box versus three for T1. The negative result
+is retained locally. It motivates a separate, controlled test of reduced intervention:
 
-The deterministic tests cover the exact block/window definitions, reference-gap
-normalization, stable ties, approach-versus-hold selection, two consecutive
-real-observation confirmations, latch persistence, candidate budgets, call
-counts, JSON traces, and previous A1–A5 behavior. They do not establish physical
-task performance; that requires the GPU simulator run.
+- `A4-32-T1-IDLE`: exact T1 until two consecutive real final-goal confirmations, then
+  emit a zero raw-action block.
+- `A4-32-T1-LOWACT`: exact T1 until confirmation, then select the sampled candidate
+  whose first executable block has minimum mean-squared raw action.
+- `A4-32-T1-GATED`: exact T1 until confirmation, restrict candidates to T1 score within
+  `0.05` of the best, then select minimum action effort.
 
-Completed on 2026-11-06 with Python 3.11 and CPU PyTorch:
-
-```text
-test_goal_*.py:       32/32 passed
-test_onpolicy_a5.py:  10/10 passed
-total:                42/42 passed
-persistent notebook:  valid JSON; all 6 code cells passed AST parsing
-git diff --check:     passed
-```
-
-The full physical screen was not executed locally because the workspace has no
-CUDA device or downloaded 120k actor/WM artifacts. The persistent notebook is
-the fixed GPU execution entry point and stores its outputs in Google Drive.
+Primary endpoint: final boxes. Secondary endpoints: peak-to-final loss, target retention,
+activation step, selected action effort, and decision latency. These are feasibility
+ablations, not replacements for T1; one scene cannot support confidence intervals.

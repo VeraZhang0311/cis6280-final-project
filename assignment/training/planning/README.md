@@ -139,10 +139,11 @@ Both modes log arrival blocks, terminal distances and selection costs. The
 protocol and result ledger are in
 [`notes/v2/scoring-experiment`](../../../notes/v2/scoring-experiment/README.md).
 
-The follow-up ablations preserve T1 and change one retention assumption at a
-time: `T1-L4` averages blocks 13–16, `T1-H8` and `T1-H12` use the named future
-block, and `T1-L4-HOLD` switches from T1-L4 to late-window-only retention after
-two consecutive real observations satisfy the final-goal threshold. The hold
+The first retention follow-up found that replacing T1's block-16 term with an
+L4 mean, block 8, or block 12 reduced task progress on the locked screen. The
+clean second follow-up therefore keeps T1 exactly unchanged until two
+consecutive real observations satisfy the final-goal threshold. Only then do
+`T1-HOLD-MEAN` and `T1-HOLD-WORST` switch to late-window retention. The hold
 latch uses no simulator state or box-count signal. See the frozen protocol in
 [`FOLLOWUP.md`](../../../notes/v2/scoring-experiment/FOLLOWUP.md).
 
@@ -177,3 +178,8 @@ A4's candidate counts, full-trajectory scoring, action handling and goal switchi
 `--reference-run <completed-a4-120k>` verifies matched conditions and reuses both
 same-budget A4 groups for scene-paired comparisons. Full data, training,
 W&B, checkpoint selection and recovery instructions are in [A5.md](../training/A5.md).
+Low-intervention T1 follow-ups are available for controlled post-confirmation ablation:
+`A4-32-T1-IDLE`, `A4-32-T1-LOWACT`, and `A4-32-T1-GATED`. All three are exactly T1
+until two consecutive real observations satisfy the final-goal threshold. They then test
+zero action, minimum first-block action effort, or quality-gated minimum action effort,
+respectively. They are experimental modes and do not replace the retained T1 baseline.

@@ -14,7 +14,9 @@ import numpy as np
 from assignment.training.planning.evaluate import scene_goal_frames
 
 MODES = ('A1', 'A2', 'A3', 'A4-16', 'A4-32', 'A4-32-T1', 'A4-32-T2',
-         'A4-32-T1-L4', 'A4-32-T1-H8', 'A4-32-T1-H12', 'A4-32-T1-L4-HOLD',
+         'A4-32-T1-L4', 'A4-32-T1-H8', 'A4-32-T1-H12',
+         'A4-32-T1-L4-HOLD', 'A4-32-T1-HOLD-MEAN', 'A4-32-T1-HOLD-WORST',
+         'A4-32-T1-IDLE', 'A4-32-T1-LOWACT', 'A4-32-T1-GATED',
          'A5-16', 'A5-32')
 _agents = {}
 
@@ -172,6 +174,7 @@ def run_episode(job):
             for row in counts:
                 stream.write(json.dumps(row)+'\n')
         transition = stage_transition(stage, step, 1, 2, DT)
+        hold_steps = [trace['control_step'] for trace in traces if trace.get('hold_mode')]
         result = dict(mode=job['mode'], scene_seed=job['scene'], sample_seed=job['sample_seed'],
                       policy_seed=job['scene']+1_000_000*job['sample_seed'], success=success,
                       steps=step, peak_boxes=peak, final_boxes=count, start_count=env.start_count,
@@ -183,6 +186,10 @@ def run_episode(job):
                       lookahead_applicable=sum(trace['eligible'] is not None for trace in traces),
                       eligible_nonempty=sum(bool(trace['eligible']) and any(trace['eligible']) for trace in traces),
                       lookahead_used=sum(trace['lookahead_used'] for trace in traces),
+                      hold_decisions=len(hold_steps),
+                      first_hold_step=hold_steps[0] if hold_steps else None,
+                      hold_action_efforts=[trace['selected_action_effort'] for trace in traces
+                                           if trace.get('hold_mode')],
                       decisions=len(traces), video='video.mp4' if job['video'] else None,
                       runtime=dict(device=str(agent.device), dtype=str(agent._amp_dtype),
                                    gpu=(torch.cuda.get_device_name(agent.device)
@@ -224,6 +231,8 @@ def summarize(episodes, target=4):
     decisions = sum(row['decisions'] for row in episodes)
     reached_target = [row for row in episodes if row['peak_boxes'] >= target]
     retained_target = sum(row['final_boxes'] >= target for row in reached_target)
+    hold_episodes = [row for row in episodes if row.get('hold_decisions', 0) > 0]
+    hold_efforts = [value for row in episodes for value in row.get('hold_action_efforts', [])]
     return dict(episodes=len(episodes), mean_peak_boxes=float(np.mean([r['peak_boxes'] for r in episodes])),
                 mean_final_boxes=float(np.mean([r['final_boxes'] for r in episodes])),
                 mean_peak_to_final_loss=float(np.mean([r['peak_boxes']-r['final_boxes'] for r in episodes])),
@@ -240,6 +249,11 @@ def summarize(episodes, target=4):
                                      km_median_s=km_median(late)),
                 target_retention=dict(target=target, at_risk=len(reached_target), retained=retained_target,
                                       rate=retained_target/len(reached_target) if reached_target else None),
+                hold=dict(episodes_activated=len(hold_episodes),
+                          decisions=sum(row.get('hold_decisions', 0) for row in episodes),
+                          first_step_median=(float(np.median([row['first_hold_step'] for row in hold_episodes]))
+                                             if hold_episodes else None),
+                          mean_action_effort=(float(np.mean(hold_efforts)) if hold_efforts else None)),
                 lookahead=dict(applicable_decisions=applicable, all_decisions=decisions,
                                eligible_nonempty_rate=(sum(r['eligible_nonempty'] for r in episodes)/applicable
                                                        if applicable else None),
@@ -255,6 +269,12 @@ def paired_comparisons(results, draws=2000):
                         ('A4-32-T1-H8', 'A4-32-T1'),
                         ('A4-32-T1-H12', 'A4-32-T1'),
                         ('A4-32-T1-L4-HOLD', 'A4-32-T1-L4'),
+                        ('A4-32-T1-HOLD-MEAN', 'A4-32-T1'),
+                        ('A4-32-T1-HOLD-WORST', 'A4-32-T1'),
+                        ('A4-32-T1-HOLD-WORST', 'A4-32-T1-HOLD-MEAN'),
+                        ('A4-32-T1-IDLE', 'A4-32-T1'),
+                        ('A4-32-T1-LOWACT', 'A4-32-T1'),
+                        ('A4-32-T1-GATED', 'A4-32-T1'),
                         ('A5-16', 'A4-16'), ('A5-32', 'A4-32'), ('A5-32', 'A5-16')):
         if left not in results or right not in results:
             continue
@@ -464,6 +484,10 @@ def main(argv=None):
                                             'A4-32-T1': 32, 'A4-32-T2': 32,
                                             'A4-32-T1-L4': 32, 'A4-32-T1-H8': 32,
                                             'A4-32-T1-H12': 32, 'A4-32-T1-L4-HOLD': 32,
+                                            'A4-32-T1-HOLD-MEAN': 32,
+                                            'A4-32-T1-HOLD-WORST': 32,
+                                            'A4-32-T1-IDLE': 32, 'A4-32-T1-LOWACT': 32,
+                                            'A4-32-T1-GATED': 32,
                                             'A5-16': 16, 'A5-32': 32},
                                 generate=16, execute=1, n_steps=10,
                                 lag=0, switch_tau=.25, next_goal_weight=.25, score_epsilon=1e-8,
@@ -475,8 +499,17 @@ def main(argv=None):
                                 T1_L4='T1 with 0.25 * mean normalized distance over blocks 13..16',
                                 T1_H8='T1 with 0.25 * normalized distance at block 8',
                                 T1_H12='T1 with 0.25 * normalized distance at block 12',
-                                T1_L4_HOLD=('T1-L4 until two consecutive real observations satisfy the final-goal '
-                                            'threshold; then minimize the late-four mean'),
+                                T1_L4_HOLD=('historical T1-L4 approach; after two consecutive real final-goal '
+                                            'confirmations, minimize late-four mean'),
+                                T1_HOLD_MEAN=('exact T1 before confirmation; after two consecutive real final-goal '
+                                              'confirmations, minimize late-four mean'),
+                                T1_HOLD_WORST=('exact T1 before confirmation; after two consecutive real final-goal '
+                                               'confirmations, late-four mean + 0.25 * late-four maximum'),
+                                T1_IDLE=('exact T1 before confirmation; then execute an all-zero raw action block'),
+                                T1_LOWACT=('exact T1 before confirmation; then choose the candidate with minimum '
+                                           'first-block mean squared raw action'),
+                                T1_GATED=('exact T1 before confirmation; then choose the minimum-action candidate '
+                                          'whose T1 score is within 0.05 of the best T1 score'),
                                 A3='eligible q<1 over blocks 1..15; q+0.25*r; otherwise A2',
                                 tie_break='earliest candidate', decision_timing='CUDA synchronized; excludes reset/render/video',
                                 call_units='encoder batches; policy sample calls / velocity forwards; predictor autoregressive steps'),

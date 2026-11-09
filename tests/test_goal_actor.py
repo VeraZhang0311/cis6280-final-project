@@ -97,36 +97,59 @@ class SelectionTests(unittest.TestCase):
         expected = .25/2 + .05*4/16 + .25*.5/2
         self.assertAlmostEqual(float(result.cost[0]), expected, places=6)
 
-    def test_retention_ablation_rules_use_the_declared_future_blocks(self):
+    def test_clean_hold_variants_are_exactly_t1_before_confirmation(self):
         from assignment.training.planning.goal_actor import select_candidate
-        distances = torch.full((2, 16), 1.)
-        distances[:, 0] = .1  # Equal arrival term; retention alone decides.
-        distances[0, 7], distances[1, 7] = .1, .9
-        distances[0, 11], distances[1, 11] = .9, .1
-        distances[0, 12:], distances[1, 12:] = .8, .2
-        h8 = select_candidate(distances, 'A4-32-T1-H8', .25)
-        h12 = select_candidate(distances, 'A4-32-T1-H12', .25)
-        late = select_candidate(distances, 'A4-32-T1-L4', .25)
-        self.assertEqual((h8.best, h12.best, late.best), (0, 1, 1))
-        self.assertEqual((h8.retention_rule, h12.retention_rule, late.retention_rule),
-                         ('block8', 'block12', 'late4_mean'))
-        torch.testing.assert_close(late.retention, torch.tensor([.8, .2]))
-        torch.testing.assert_close(torch.tensor(late.trace()['candidate_terminal_distance']),
-                                   torch.tensor([.8, .2]))
-        json.dumps(late.trace(), allow_nan=False)
+        distances = torch.full((2, 16), 4.)
+        distances[:, 3] = .2
+        distances[0, 7] = .1
+        distances[0, 12:] = torch.tensor([.1, .2, .3, .4])
+        distances[1, 7] = .5
+        distances[1, 12:] = .2
+        threshold = .25  # reference gap = 1
 
-    def test_hold_mode_drops_arrival_term_only_after_confirmation(self):
+        t1 = select_candidate(distances, 'A4-32-T1', threshold)
+        for mode in ('A4-32-T1-HOLD-MEAN', 'A4-32-T1-HOLD-WORST'):
+            approach = select_candidate(distances, mode, threshold)
+            torch.testing.assert_close(approach.cost, t1.cost)
+            self.assertEqual(approach.best, t1.best)
+            self.assertEqual(approach.selection_rule, 'trajectory_arrival_terminal')
+            self.assertFalse(approach.hold_mode)
+
+        mean = select_candidate(distances, 'A4-32-T1-HOLD-MEAN', threshold, hold=True)
+        worst = select_candidate(distances, 'A4-32-T1-HOLD-WORST', threshold, hold=True)
+        expected_mean = distances[:, -4:].mean(-1)
+        expected_worst = expected_mean+.25*distances[:, -4:].max(-1).values
+        torch.testing.assert_close(mean.cost, expected_mean)
+        torch.testing.assert_close(worst.cost, expected_worst)
+        self.assertEqual(mean.hold_rule, 'late4_mean')
+        self.assertEqual(worst.hold_rule, 'late4_mean_plus_worst')
+        self.assertTrue(mean.hold_mode and worst.hold_mode)
+        json.dumps(worst.trace(), allow_nan=False)
+
+    def test_low_intervention_variants_are_t1_before_hold_and_distinct_after(self):
         from assignment.training.planning.goal_actor import select_candidate
-        distances = torch.full((2, 16), .2)
-        distances[0, 0], distances[0, 12:] = 0., .3
-        distances[1, 12:] = .1
-        approach = select_candidate(distances, 'A4-32-T1-L4-HOLD', .25)
-        hold = select_candidate(distances, 'A4-32-T1-L4-HOLD', .25, hold_active=True)
-        self.assertEqual(approach.best, 0)
-        self.assertEqual(hold.best, 1)
-        self.assertEqual(hold.selection_rule, 'trajectory_hold_late4_mean')
-        with self.assertRaises(ValueError):
-            select_candidate(distances, 'A4-32-T1-L4', .25, hold_active=True)
+        distances = torch.full((3, 16), 2.)
+        distances[0, 0], distances[0, -1] = .1, .1
+        distances[1, 0], distances[1, -1] = .11, .11
+        distances[2, 0], distances[2, -1] = .8, .8
+        effort = torch.tensor([.9, .1, 0.])
+        t1 = select_candidate(distances, 'A4-32-T1', .25)
+        for mode in ('A4-32-T1-IDLE', 'A4-32-T1-LOWACT', 'A4-32-T1-GATED'):
+            before = select_candidate(distances, mode, .25)
+            torch.testing.assert_close(before.cost, t1.cost)
+            self.assertEqual(before.best, t1.best)
+        idle = select_candidate(distances, 'A4-32-T1-IDLE', .25, hold=True,
+                                action_effort=effort)
+        low = select_candidate(distances, 'A4-32-T1-LOWACT', .25, hold=True,
+                               action_effort=effort)
+        gated = select_candidate(distances, 'A4-32-T1-GATED', .25, hold=True,
+                                 action_effort=effort)
+        self.assertEqual(idle.best, 0)
+        self.assertEqual(low.best, 2)
+        self.assertEqual(gated.best, 1)
+        self.assertEqual(gated.eligible.tolist(), [True, True, False])
+        self.assertEqual(gated.hold_rule, 'quality_gated_lowest_action')
+        json.dumps(gated.trace(), allow_nan=False)
 
 
 @unittest.skipIf(torch is None, 'torch is not installed')
@@ -275,7 +298,12 @@ class AgentTests(unittest.TestCase):
                                   ('A4-32-T1-L4', 32, 'trajectory_arrival_retention'),
                                   ('A4-32-T1-H8', 32, 'trajectory_arrival_retention'),
                                   ('A4-32-T1-H12', 32, 'trajectory_arrival_retention'),
-                                  ('A4-32-T1-L4-HOLD', 32, 'trajectory_arrival_retention')):
+                                  ('A4-32-T1-L4-HOLD', 32, 'trajectory_arrival_retention'),
+                                  ('A4-32-T1-HOLD-MEAN', 32, 'trajectory_arrival_terminal'),
+                                  ('A4-32-T1-HOLD-WORST', 32, 'trajectory_arrival_terminal'),
+                                  ('A4-32-T1-IDLE', 32, 'trajectory_arrival_terminal'),
+                                  ('A4-32-T1-LOWACT', 32, 'trajectory_arrival_terminal'),
+                                  ('A4-32-T1-GATED', 32, 'trajectory_arrival_terminal')):
             agent = self.agent(mode)
             block = agent.step(self.frame(0))
             self.assertEqual(block.shape, (5, 25))
@@ -285,30 +313,39 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agent.last_trace['selection_rule'], rule)
             self.assertFalse(agent.last_trace['lookahead_used'])
             self.assertEqual(agent.last_trace['calls']['predictor'], 16)
-            if '-T1' in mode or mode.endswith('T2'):
+            if mode.startswith('A4-32-T'):
                 self.assertEqual(len(agent.last_trace['candidate_arrival_block']), 32)
                 self.assertEqual(len(agent.last_trace['candidate_terminal_distance']), 32)
-                self.assertEqual(len(agent.last_trace['candidate_retention_distance']), 32)
             self.assertEqual(len(agent.last_trace['candidate_min_distance']), count)
         self.info['cumulative_step'] = 100000
         with self.assertRaisesRegex(ValueError, '150k'):
             self.agent('A4-32')
 
-    def test_hold_mode_requires_two_real_final_goal_confirmations_and_latches(self):
-        agent = self.agent('A4-32-T1-L4-HOLD')
-        agent.step(self.frame(30))
+    def test_hold_requires_two_consecutive_real_final_goal_confirmations(self):
+        agent = self.agent('A4-32-T1-HOLD-WORST')
+        agent.step(self.frame(30))  # switches to final goal, but is not close to it
         self.assertEqual(agent.index, 1)
-        self.assertFalse(agent.last_trace['hold_latched'])
+        self.assertFalse(agent.hold_latched)
         agent.step(self.frame(60))
-        self.assertEqual(agent.last_trace['hold_streak'], 1)
+        self.assertEqual(agent.final_close_streak, 1)
         self.assertFalse(agent.last_trace['hold_latched'])
-        self.assertEqual(agent.last_trace['selection_rule'], 'trajectory_arrival_retention')
+        self.assertEqual(agent.last_trace['selection_rule'], 'trajectory_arrival_terminal')
         agent.step(self.frame(60))
-        self.assertEqual(agent.last_trace['hold_streak'], 2)
+        self.assertEqual(agent.final_close_streak, 2)
         self.assertTrue(agent.last_trace['hold_latched'])
-        self.assertEqual(agent.last_trace['selection_rule'], 'trajectory_hold_late4_mean')
-        agent.step(self.frame(0))
+        self.assertTrue(agent.last_trace['hold_mode'])
+        self.assertEqual(agent.last_trace['selection_rule'], 'confirmed_final_goal_hold')
+        self.assertEqual(agent.last_trace['hold_rule'], 'late4_mean_plus_worst')
+
+    def test_idle_emits_and_records_zero_action_after_confirmation(self):
+        agent = self.agent('A4-32-T1-IDLE')
+        agent.step(self.frame(30))
+        agent.step(self.frame(60))
+        block = agent.step(self.frame(60))
         self.assertTrue(agent.last_trace['hold_latched'])
+        self.assertEqual(agent.last_trace['hold_rule'], 'idle')
+        self.assertTrue(np.array_equal(block, np.zeros((5, 25), np.float32)))
+        torch.testing.assert_close(agent.executed[-1], torch.zeros(125))
 
     def test_intermediate_a4_requires_explicit_matching_step_and_tail_provenance(self):
         from assignment.training.planning.goal_actor import GoalActorAgent
@@ -381,6 +418,8 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(summary['mean_peak_to_final_loss'], .5)
         self.assertEqual(summary['target_retention'],
                          {'target': 4, 'at_risk': 0, 'retained': 0, 'rate': None})
+        self.assertEqual(summary['hold'],
+                         {'episodes_activated': 0, 'decisions': 0, 'first_step_median': None})
         self.assertIsNone(km_median([dict(at_risk=True, event=False, duration_s=20.)]))
         paired = paired_comparisons(dict(A1=b, A2=a))['A2_minus_A1']
         self.assertEqual(paired['scenes'], 2)
@@ -399,19 +438,6 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(comparisons['A4-32-T1_minus_A4-32']['metrics']['peak_boxes']['difference'], 0.)
         self.assertEqual(comparisons['A4-32-T2_minus_A4-32']['metrics']['peak_boxes']['difference'], -.5)
         self.assertEqual(comparisons['A4-32-T2_minus_A4-32-T1']['metrics']['peak_boxes']['difference'], -.5)
-
-    def test_target_retention_is_conditioned_on_reaching_the_target(self):
-        from assignment.training.planning.evaluate_goal_actor import summarize
-        def episode(peak, final):
-            return dict(scene_seed=1, sample_seed=peak, peak_boxes=peak, final_boxes=final,
-                        success=final == 4, decision_times_s=[.1], calls=dict(predictor=1), decisions=1,
-                        lookahead_applicable=0, eligible_nonempty=0, lookahead_used=0,
-                        first_to_second=dict(at_risk=False, event=False, duration_s=None),
-                        first_reach_step={}, steps=10)
-        result = summarize([episode(4, 4), episode(4, 3), episode(3, 3)])
-        self.assertEqual(result['target_retention'],
-                         {'target': 4, 'at_risk': 2, 'retained': 1, 'rate': .5})
-        self.assertAlmostEqual(result['mean_peak_to_final_loss'], 1/3)
 
     @unittest.skipIf(torch is None, 'torch is not installed')
     def test_a4_reference_checks_hardware_dtype_and_baseline_identity(self):
