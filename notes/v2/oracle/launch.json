@@ -35,9 +35,16 @@
   "episodes_per_group": 60,
   "expected_episodes": 180,
   "file_sha256": {
-    "notes/v2/oracle/plan.json": "3e8a97843bda4955a1ec189dacb985c86e27eb16aa119ec71780bdf24e987009",
+    "notes/v2/oracle/plan.json": "cb353b70a751cefaedafffc7ac0453ac9407928f131edc84a36db2dbc96d98d7",
     "scripts/evaluate_oracle.sbatch": "efe7a6425c5f80ab5165ebf298faf4a175f904ac84f34aa464fc9f43a11a2639",
     "assignment/training/planning/oracle.py": "158388f7072e5d1aaaa8f3d99f1a693ee42f6d43d61a0b18953f2a604479603e",
+    "assignment/training/planning/goal_actor.py": "cb7b31055681782e13b1224a9f1bf835c73b382a9804851331762317f86e72df",
+    "assignment/training/planning/evaluate_goal_actor.py": "d42593be4014a6d92f011ec083673bb056aa1e36168ec9e7fca0aabe85df351e",
+    "assignment/training/planning/variants.py": "989e5e7b017eff11ebc2f46028b07c1415374a2a506a58b5336dcaf4f7d468a6"
+  },
+  "file_sha256_rule": "LF content as committed in d117665. The workspace copies of plan.json, goal_actor.py, evaluate_goal_actor.py and variants.py were uploaded with Windows CRLF line endings; with carriage returns removed, all eight oracle files in the workspace match these committed blobs byte for byte (checked on GRASP).",
+  "workspace_crlf_sha256": {
+    "notes/v2/oracle/plan.json": "3e8a97843bda4955a1ec189dacb985c86e27eb16aa119ec71780bdf24e987009",
     "assignment/training/planning/goal_actor.py": "46f5c92b82ccbe0bf3b68a56d15ace317d18388dd7c238f9dbfef4d31821d7be",
     "assignment/training/planning/evaluate_goal_actor.py": "9839b46fcdf2a9127db6b160e3e27bb0859f912f3dada1671572314233525145",
     "assignment/training/planning/variants.py": "2d59293828a503ffe5cf36b66a9a27d9a27eec0b9beea44ce3f6181056142d66"
