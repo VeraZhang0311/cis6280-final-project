@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
-from assignment.training.planning.variants import CANDIDATES, MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS
+from assignment.training.planning.variants import CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS
 
 _agents = {}
 
@@ -129,6 +129,9 @@ def run_episode(job):
     try:
         env.reset(('init', job['scene']))
         env.env.resolution = 128
+        if job['mode'] in ORACLE_MODES:
+            from assignment.training.planning.oracle import BranchOracle
+            agent.attach_oracle(BranchOracle(env, job['horizon']))
         count = peak = env.start_count
         for k in range(1, min(count, job['target'])+1):
             stage[str(k)] = 0
@@ -189,11 +192,16 @@ def run_episode(job):
                                         if agent.device.type == 'cuda' else None),
                                    cuda_visible_devices=os.environ.get('CUDA_VISIBLE_DEVICES'),
                                    egl_device=os.environ.get('MUJOCO_EGL_DEVICE_ID')))
+        if job['mode'] in ORACLE_MODES:
+            from assignment.training.planning.oracle import episode_summary
+            result['oracle'] = episode_summary(traces)
         if job['video']:
             write_video(folder/'video.mp4', [frame[None] for frame in frames], STRIDE)
         write_json(folder/'episode.json', result)
         return result
     finally:
+        if job['mode'] in ORACLE_MODES:
+            agent.attach_oracle(None)
         env.close()
 
 
@@ -224,6 +232,10 @@ def summarize(episodes, target=4):
     decisions = sum(row['decisions'] for row in episodes)
     reached_target = [row for row in episodes if row['peak_boxes'] >= target]
     retained_target = sum(row['final_boxes'] >= target for row in reached_target)
+    extra = {}
+    if all('oracle' in row for row in episodes):
+        from assignment.training.planning.oracle import pooled_summary
+        extra['oracle'] = pooled_summary([row['oracle'] for row in episodes])
     return dict(episodes=len(episodes), mean_peak_boxes=float(np.mean([r['peak_boxes'] for r in episodes])),
                 mean_final_boxes=float(np.mean([r['final_boxes'] for r in episodes])),
                 mean_peak_to_final_loss=float(np.mean([r['peak_boxes']-r['final_boxes'] for r in episodes])),
@@ -243,7 +255,8 @@ def summarize(episodes, target=4):
                 lookahead=dict(applicable_decisions=applicable, all_decisions=decisions,
                                eligible_nonempty_rate=(sum(r['eligible_nonempty'] for r in episodes)/applicable
                                                        if applicable else None),
-                               used_rate=sum(r['lookahead_used'] for r in episodes)/decisions if decisions else None))
+                               used_rate=sum(r['lookahead_used'] for r in episodes)/decisions if decisions else None),
+                **extra)
 
 
 def paired_comparisons(results, draws=2000):
@@ -260,6 +273,8 @@ def paired_comparisons(results, draws=2000):
              ('A5-16', 'A4-16'), ('A5-32', 'A4-32'), ('A5-32', 'A5-16')]
     pairs += [(mode, 'A4-32') for mode in (*TRAJECTORY_SPECS, *PLANNING_HORIZONS)]
     pairs += [('A4-16-RUIMING', 'A4-16'), ('A4-32-T1', 'A4-16-RUIMING')]
+    pairs += [('A4-32-ORACLE-LATENT', 'A4-32'), ('A4-32-ORACLE-TASK', 'A4-32'),
+              ('A4-32-ORACLE-TASK', 'A4-32-ORACLE-LATENT')]
     for left, right in dict.fromkeys(pairs):
         if left not in results or right not in results:
             continue
@@ -487,6 +502,14 @@ def main(argv=None):
                                 T1_L4_HOLD=('T1-L4 until two consecutive real observations satisfy the final-goal '
                                             'threshold; then minimize the late-four mean'),
                                 A3='eligible q<1 over blocks 1..15; q+0.25*r; otherwise A2',
+                                ORACLE_LATENT=('diagnostic: execute all 32 A4-32 candidates in a restored simulator '
+                                               'copy for <=16 blocks (stop at horizon/time limit/success/physics '
+                                               'error), encode the real frame after each block, choose the minimum '
+                                               'true latent distance to the active goal; WM pick logged only'),
+                                ORACLE_TASK=('diagnostic: same branches; lexicographic official success inside the '
+                                             'branch, then hands-free tower count at branch end, then ORACLE_LATENT '
+                                             'cost; earliest tie'),
+                                oracle_timing='decision time includes simulator branches; not comparable to A4-32',
                                 tie_break='earliest candidate', decision_timing='CUDA synchronized; excludes reset/render/video',
                                 call_units='encoder batches; policy sample calls / velocity forwards; predictor autoregressive steps'),
                     task=dict(horizon=args.horizon, target_count=4, terminate_on_ground=False, resolution=128),

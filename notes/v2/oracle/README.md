@@ -1,0 +1,121 @@
+# A4-32 simulator-oracle decomposition
+
+Status: implemented, unit-tested and smoke-tested on GRASP. The full
+20-scene x seeds 0/2/3 run (180 episodes) was submitted on November 28 as Slurm
+`1575613` (batch partition, one L40 on `dj-l40-0`, 16 workers); see
+[launch.json](launch.json). The job's fresh A4-32 control (60/60 episodes) matches
+the historical aggregate exactly (2.867 mean peak, 2.133 mean final, 14/60
+success). With 16 workers sharing the GPU, full-length oracle decisions take
+about 15.8 s on average (p95 21.9 s), so the job should take about 10–13 h.
+There are no oracle task results yet.
+
+- Unit tests: `tests/test_oracle.py` (9 tests) plus the existing goal-actor,
+  goal-policy and A5 suites, 59/59 passing on the GRASP runtime
+  (torch 2.11.0+cu128, mujoco 3.15.0), CPU, single-threaded math.
+- Smoke: Slurm job `1575534`, one L40 on `ll-l40-0`, scene `100038`, sample seed 0,
+  100 control steps (20 decisions per group), all three groups. COMPLETED `0:0`
+  in 6:22, with videos, step logs, `summary.json` and the report table.
+  - An oracle decision with full 16-block branches for 32 candidates took
+    about **10.3 s** on one worker (mean 8.4 s including shorter end-of-horizon
+    branches). A full-length 1795-step episode is therefore roughly 1 hour per
+    worker.
+  - The realized first-block latent error was at most **0.0019** (squared
+    distance), about 100x below the WM's one-step error, consistent with
+    deterministic restore and batched-encoding round-off.
+  - No branch errors or non-executable candidates occurred. No candidate changed
+    the tower count within the first 10 s, so both oracle episodes made identical
+    choices. The WM pick matched the latent oracle in 2/20 decisions, with mean
+    normalized regret 1.25. These are early-approach decisions from one scene,
+    not an estimate.
+
+Estimated full cost: the 20-scene x seed-0 screen needs about 40 oracle
+worker-hours (about 3-4 h wall time with 16 workers if they scale on one GPU);
+the matched 20 x 3-seed design needs about 120 (about 8-10 h).
+
+## Question
+
+The training-track (A5 on-policy WM) and planning-track (member scoring
+variants, HOLD) changes did not improve on A4-32. That leaves open which
+component limits A4-32:
+
+1. the WM's predictions/ranking of the actor's candidates,
+2. the planner score itself (squared latent distance to the active goal), or
+3. the actor's 32 proposals.
+
+This experiment bounds (1) and (2) with the real simulator, using the same
+locked 120k actor, original WM, official goals, goal switching, and
+first-block execution as A4-32.
+
+## Groups
+
+| Group | Candidate ranking at every decision |
+| --- | --- |
+| `A4-32` | Fresh same-job control: frozen WM rollout, minimum over 16 imagined blocks of `||z_hat - g_active||^2`. |
+| `A4-32-ORACLE-LATENT` | Same 32 candidates executed open loop in a restored simulator copy; real frame after each block encoded with the frozen encoder; the **A4-32 score with real latents**. |
+| `A4-32-ORACLE-TASK` | Same branches ranked lexicographically by simulator outcome: official success inside the branch, then hands-free tower count at the branch end, then the ORACLE-LATENT cost. |
+
+Every oracle decision still runs the WM rollout and logs its pick, so the
+traces also measure closed-loop WM agreement and regret at states visited
+by the oracle policy. Candidates come from the same policy RNG stream as A4-32
+until trajectories diverge.
+
+Each branch runs at most 16 blocks and stops where the real episode would
+stop: at the episode horizon (1795 control steps), the simulator time limit,
+official success (the `StackTaskEnv` 10-step hands-free hold counter, continued
+from its real value), or a physics error. A candidate whose first block raises a
+physics error is never selected. Physics, controller targets, score history
+and MuJoCo warning counters are restored after each decision with the same
+`snapshot/restore` used by A5 collection, so the real episode continues from
+an unchanged state. The next real observation is compared to the selected
+branch's first-block latent (`oracle_realized_block1_error`) to check that the
+restore is deterministic.
+
+## Reading the result
+
+| Outcome | Interpretation | Next training investment |
+| --- | --- | --- |
+| ORACLE-LATENT clearly above A4-32 | WM prediction/ranking is the bottleneck under the current score | Ranking-aware WM finetuning (anchor-grouped batches, listwise loss on trajectory costs), WM ensembles |
+| ORACLE-LATENT close to A4-32, ORACLE-TASK clearly above | The latent goal-distance score is the bottleneck | Learned progress/reachability cost, or representation reshaping (INTACT-style goal-intent loss) |
+| ORACLE-TASK close to A4-32 | The actor's proposals are the bottleneck | On-policy actor improvement (best-of-N distillation from real branches, DAgger-style recovery data) |
+
+The oracles are upper bounds for this actor and candidate budget, not
+deployable methods. ORACLE-TASK sees only 8 seconds ahead and only the
+first block is executed, so it is not a global optimum. Decision time
+includes simulator branches and is not comparable to A4-32.
+
+## Logged evidence
+
+Per decision (`steps.jsonl`): WM pick, both oracle picks, the WM's predicted
+per-candidate minimum distance (`candidate_min_distance`), true per-candidate
+minimum distance and nearest block, end/minimum tower counts, success and step,
+executed steps, errors, the tower count before the decision, and whether the WM
+pick or the selected candidate loses a box within the branch.
+
+Per episode (`episode.json["oracle"]`) and per group (`summary.json`): pooled
+WM/oracle agreement rates, the fraction of decisions where candidates differ in
+task outcome, box-drop rates of the WM, latent-oracle, task-oracle and selected
+picks, mean tower-count gap between the task pick and the WM pick, mean
+normalized latent regret of the WM pick (the closed-loop analogue of the A5
+calibration regret), non-executable candidates, branch errors, realized
+first-block error, and oracle compute hours.
+
+## Run
+
+Code: `assignment/training/planning/oracle.py` (branches, selection, summaries),
+hooks in `goal_actor.py` and `evaluate_goal_actor.py`, modes in `variants.py`,
+tests in `tests/test_oracle.py`. Frozen screen plan: [plan.json](plan.json)
+(20 development scenes x sampler seeds 0/2/3, three groups, 180 episodes).
+
+```bash
+W=/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01
+sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
+  --export=ALL,TASK_ROOT=$W --output=$W/logs/smoke-%j.log scripts/smoke_oracle.sbatch
+sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
+  --cpus-per-task=20 --export=ALL,TASK_ROOT=$W --output=$W/logs/oracle-%j.log scripts/evaluate_oracle.sbatch
+```
+
+When liu-compute has no free L40, submit the same job to the shared `batch`
+partition with `--partition=batch --gres=gpu:l40:1`, as the historical A4-120k
+evaluation did. The fresh same-job A4-32 control keeps the comparison matched
+either way. The full job resumes from atomically completed episodes when requeued.
+Results land in `$W/outputs/planning/v2/oracle/`.

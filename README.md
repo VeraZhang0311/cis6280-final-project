@@ -1,5 +1,24 @@
 > **For collaborators: DO NOT make changes directly on this branch. Create your own branch from `tianzi-branch/v2.0` and commit/push your work there. Keep this branch as the shared experiment reference.**
 
+## A4-32 simulator-oracle decomposition (running)
+
+Neither the A5 on-policy WM nor the member planner variants improved on A4-32,
+so this diagnostic asks which component limits it. At every decision the same
+32 actor candidates are executed in a restored simulator copy.
+`A4-32-ORACLE-LATENT` ranks them with the A4-32 score using real latents instead
+of the WM rollout, which bounds the gain from any WM improvement.
+`A4-32-ORACLE-TASK` ranks them by real task outcome (success, then tower count,
+then latent cost), which bounds the gain from a better score. If neither beats
+A4-32, the actor's proposals are the bottleneck. Both modes also log the WM's
+pick, so the traces measure closed-loop WM agreement and regret.
+
+Unit tests pass (59/59) and a GRASP smoke run completed. The matched
+20-scene x seeds 0/2/3 job (180 episodes with a fresh A4-32 control) was
+submitted on November 28 as Slurm `1575613`. No results are claimed yet.
+
+- [Method, logged evidence and interpretation](notes/v2/oracle/README.md)
+- [Frozen plan](notes/v2/oracle/plan.json) and [launch receipt](notes/v2/oracle/launch.json)
+
 ## A4-32 LOCAL-HOLD follow-up
 
 Branch `emoo-a4-32-hold` adds a final-stage planner without retraining the v2

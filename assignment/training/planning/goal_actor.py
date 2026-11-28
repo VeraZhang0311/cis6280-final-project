@@ -10,7 +10,7 @@ import torch
 from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
-from assignment.training.planning.variants import CANDIDATES, MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS
+from assignment.training.planning.variants import CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS
 
 SWITCH_TAU = .25
 NEXT_GOAL_WEIGHT = .25
@@ -75,7 +75,8 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
     hold_modes = ('A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A4-32-T1-L4-HOLD')
     if hold_active and original_mode not in hold_modes:
         raise ValueError('hold_active is only valid for a hold mode')
-    if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32'):
+    if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', *ORACLE_MODES):
+        # Oracle modes log the unchanged A4-32 WM pick; the oracle choice is applied by the agent.
         mode = 'A2'
     horizon = PLANNING_HORIZONS.get(mode, HORIZON)
     if mode not in ('A2', 'A3', *TRAJECTORY_SPECS, *PLANNING_HORIZONS):
@@ -247,7 +248,14 @@ class GoalActorAgent:
                 if not torch.equal(actual, expected):
                     raise ValueError(f'Actor and world-model {key} disagree')
         self.generator = torch.Generator(self.device).manual_seed(seed)
+        self.oracle = None
         self.reset()
+
+    def attach_oracle(self, oracle):
+        """Oracle modes only: a BranchOracle bound to this episode's simulator (None detaches)."""
+        if self.mode not in ORACLE_MODES:
+            raise ValueError('Only oracle modes execute simulator branches')
+        self.oracle = oracle
 
     def _stat(self, name, size, positive=False):
         value = torch.tensor(self.info[name], dtype=torch.float32, device=self.device)
@@ -290,6 +298,9 @@ class GoalActorAgent:
         self.decision = 0
         self.setup_calls = dict(encoder=int(encoded is not None), policy=0, predictor=0)
         self.total_calls = dict(encoder=0, policy=0, policy_velocity=0, action_encoder=0, wm_rollout=0, predictor=0)
+        self._oracle_expected = None
+        if self.mode in ORACLE_MODES:
+            self.total_calls.update(oracle_branches=0, oracle_control_steps=0, oracle_frames=0)
         if encoded is not None:
             self.goals = encoded[1:]
             self.gap = (encoded[1:]-encoded[:-1]).square().sum(-1)
@@ -306,6 +317,31 @@ class GoalActorAgent:
             self.index += 1
         return switches
 
+    def _oracle_choice(self, raw, active, wm_pick, wm_choice, encode_batch=64):
+        """Replace the WM pick with the simulator oracle's pick; keep the WM fields for comparison."""
+        from assignment.training.planning.oracle import select_oracle, trace_fields
+        if self.oracle is None:
+            raise RuntimeError('Oracle modes require attach_oracle(BranchOracle(env, horizon)) for every episode')
+
+        def encode(frames):
+            return torch.cat([self._encode(frames[i:i+encode_batch])
+                              for i in range(0, len(frames), encode_batch)]).cpu().numpy()
+        self._sync()
+        started = time.perf_counter()
+        n = len(raw)
+        outcome = self.oracle.evaluate(raw.reshape(n, HORIZON, STRIDE, RAW_ACTION_DIM).cpu().numpy(), encode)
+        latents = torch.from_numpy(outcome.latents).to(self.device)
+        distances = (latents-active).square().sum(-1)
+        selection = select_oracle(self.mode, distances, outcome)
+        if not outcome.available[selection.best, 0]:
+            raise AssertionError('Oracle pick must have a real first-block frame')
+        self._oracle_expected = latents[selection.best, 0].clone()
+        self._sync()
+        calls = dict(oracle_branches=n, oracle_control_steps=int(outcome.executed_steps.sum()),
+                     oracle_frames=int(outcome.available.sum()))
+        choice = dict(wm_choice, **trace_fields(self.mode, selection, outcome, wm_pick))
+        return selection.best, choice, calls, time.perf_counter()-started
+
     @torch.inference_mode()
     def step(self, frame):
         if self.goals is None:
@@ -320,6 +356,11 @@ class GoalActorAgent:
         encoded_at = time.perf_counter()
         if not torch.isfinite(z).all():
             raise ValueError('Nonfinite observation latent')
+        realized = None
+        if self._oracle_expected is not None:
+            # The real first block must reproduce the branch frame it was chosen from.
+            realized = float((z-self._oracle_expected).square().sum())
+            self._oracle_expected = None
         previous = self.index
         switches = self._advance_goal(z)
         active = self.goals[self.index]
@@ -379,6 +420,9 @@ class GoalActorAgent:
                                          first_block_actions=raw[:, 0])
             selected, choice = selection.best, selection.trace()
             calls.update(action_encoder=1, wm_rollout=1, predictor=self.planning_horizon)
+            if self.mode in ORACLE_MODES:
+                selected, choice, oracle_calls, oracle_s = self._oracle_choice(raw, active, selected, choice)
+                calls.update(oracle_calls)
         block = raw[selected, 0].reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
         if self.encoder.cfg.context > 1:
             self.executed = (self.executed+[normalized[selected, 0].clone()])[-(self.encoder.cfg.context-1):]
@@ -395,6 +439,9 @@ class GoalActorAgent:
             hold_latched=self.hold_latched, hold_entered=hold_entered, hold_exited=hold_exited,
             calls=calls, **choice,
             timings_s=dict(encoder=encoded_at-start, policy=policy_end-policy_start, predictor=predictor_s))
+        if self.mode in ORACLE_MODES:
+            self.last_trace['oracle_realized_block1_error'] = realized
+            self.last_trace['timings_s']['oracle'] = oracle_s
         self._sync()
         self.last_trace['timings_s']['total'] = time.perf_counter()-start
         self.decision += 1

@@ -1,0 +1,47 @@
+{
+  "schema": "v2-a4-32-oracle-v1",
+  "branch": "tianzi/v2.0-integration",
+  "purpose": "Upper-bound decomposition of the A4-32 gap: WM accuracy (ORACLE-LATENT) vs score/value (ORACLE-TASK) vs actor proposals",
+  "scene_seeds": [
+    100035, 100038, 100057, 100060, 100069,
+    100072, 100078, 100085, 100087, 100098,
+    100102, 100137, 100145, 100152, 100164,
+    100166, 100169, 100175, 100183, 100186
+  ],
+  "sample_seeds": [0, 2, 3],
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+    },
+    "goal_actor": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-eval120k-20261104/checkpoints/goal-actor-a4-120k-ema.pt",
+      "sha256": "755e95f0fac13fd8990436432986584ce0f8977a23eb5c8d946546fb55477ce3"
+    },
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+      "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+    }
+  },
+  "groups": ["A4-32", "A4-32-ORACLE-LATENT", "A4-32-ORACLE-TASK"],
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 20,
+  "expected_episodes": 180,
+  "comparison": "Each oracle minus the fresh same-job A4-32, plus ORACLE-TASK minus ORACLE-LATENT, paired by scene and sample seed; scene bootstrap",
+  "oracle": {
+    "candidates": "the same 32 actor samples A4-32 draws (same policy seed and RNG stream until trajectories diverge)",
+    "branches": "each candidate executed open loop from a restored simulator copy for up to 16 blocks; stop at the episode horizon, simulator time limit, official success or physics error",
+    "labels": "real frame rendered after every block and encoded with the frozen encoder; hands-free tower count and the StackTaskEnv success counter tracked every control step",
+    "latent_rule": "minimum over reached blocks of squared distance from the real latent to the active goal (the A4-32 score with real latents)",
+    "task_rule": "lexicographic: success inside the branch, then tower count at branch end, then the latent rule; earliest tie",
+    "executable": "the first block completes without a physics error; non-executable candidates are never chosen",
+    "logged": "WM (A4-32) pick, both oracle picks, per-candidate true costs, end/min tower counts, success, errors, and the realized first-block latent error"
+  },
+  "interpretation": {
+    "ORACLE-LATENT >> A4-32": "WM prediction/ranking is the bottleneck under the current score",
+    "ORACLE-LATENT ~= A4-32, ORACLE-TASK >> ORACLE-LATENT": "the latent goal-distance score is the bottleneck",
+    "ORACLE-TASK ~= A4-32": "the actor's 32 proposals are the bottleneck"
+  },
+  "scope": "Development-scene diagnostic on the same 20 scenes x sampler seeds 0/2/3 as A4-32; decision time includes simulator branches and is not comparable to A4-32"
+}

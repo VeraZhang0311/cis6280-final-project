@@ -1,0 +1,46 @@
+{
+  "schema": "v2-a4-32-oracle-launch-v1",
+  "status": "submitted",
+  "branch": "tianzi/v2.0-integration",
+  "base_commit": "b1ddbdf91ec0e4c783cd0cbd052a23d31fda9b21",
+  "source": "uncommitted working tree at launch; archive oracle-source.tar.gz sha256 ed54bf8bfb6a37e63314a6a907544220829bfa6a9f40fef83ac5080081855f37, then plan/README/launchers/tests updated individually",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01",
+  "runtime_python": "/mnt/projects/ll/tianzizh/hoi_data_pipeline_runtime_20261029/bin/python (torch 2.11.0+cu128, mujoco 3.15.0, numpy 2.5.1)",
+  "unit_tests": "59/59 on the GRASP login node (CPU, single-threaded): test_oracle, test_goal_actor, test_goal_policy, test_onpolicy_a5",
+  "smoke_job": {"id": "1575534", "state": "COMPLETED", "exit": "0:0", "elapsed": "00:06:22", "node": "ll-l40-0", "gpu": "NVIDIA L40"},
+  "full_job": {
+    "id": "1575613",
+    "submitted_utc": "2026-11-28T18:51:37Z",
+    "account": "liu-account",
+    "partition": "batch",
+    "qos": "normal",
+    "gres": "gpu:l40:1",
+    "cpus": 20,
+    "mem": "64G",
+    "time_limit": "1-00:00:00",
+    "requeue": true,
+    "node_at_start": "dj-l40-0.grasp.maas",
+    "queue_choice": "liu-compute had no free L40 with enough CPUs; shared batch L40 was free, as used for the historical A4-120k evaluation",
+    "log": "logs/oracle-1575613.log",
+    "output": "outputs/planning/v2/oracle"
+  },
+  "early_check": {
+    "at_job_elapsed": "00:14:40",
+    "fresh_a4_32": "60/60 episodes: mean peak 2.867, mean final 2.133, success 14/60 (identical to the historical A4-32 aggregate); mean decision 0.429 s with 16 workers sharing the GPU",
+    "oracle_latent_first_175_decisions": "full 16-block branch decisions mean 15.75 s, p95 21.94 s (about 1.5x the single-worker smoke); max realized first-block latent error 0.00256; WM pick equals latent-oracle pick in 16.6%",
+    "projected_wall": "about 10-13 h total for both oracle groups; within the 24 h limit"
+  },
+  "plan": "notes/v2/oracle/plan.json",
+  "groups": ["A4-32", "A4-32-ORACLE-LATENT", "A4-32-ORACLE-TASK"],
+  "episodes_per_group": 60,
+  "expected_episodes": 180,
+  "file_sha256": {
+    "notes/v2/oracle/plan.json": "3e8a97843bda4955a1ec189dacb985c86e27eb16aa119ec71780bdf24e987009",
+    "scripts/evaluate_oracle.sbatch": "efe7a6425c5f80ab5165ebf298faf4a175f904ac84f34aa464fc9f43a11a2639",
+    "assignment/training/planning/oracle.py": "158388f7072e5d1aaaa8f3d99f1a693ee42f6d43d61a0b18953f2a604479603e",
+    "assignment/training/planning/goal_actor.py": "46f5c92b82ccbe0bf3b68a56d15ace317d18388dd7c238f9dbfef4d31821d7be",
+    "assignment/training/planning/evaluate_goal_actor.py": "9839b46fcdf2a9127db6b160e3e27bb0859f912f3dada1671572314233525145",
+    "assignment/training/planning/variants.py": "2d59293828a503ffe5cf36b66a9a27d9a27eec0b9beea44ce3f6181056142d66"
+  },
+  "note": "No task results are claimed until the job completes and RESULTS.md is generated with scripts/report_oracle.py."
+}

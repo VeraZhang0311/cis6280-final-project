@@ -14,6 +14,10 @@ CANDIDATES = {
     **{mode: 32 for mode in PLANNING_HORIZONS},
     'A5-16': 16, 'A5-32': 32,
 }
+# Diagnostic upper bounds, not deployable planners: the same 32 actor candidates
+# are executed in a restored simulator copy and ranked by real outcomes.
+ORACLE_MODES = ('A4-32-ORACLE-LATENT', 'A4-32-ORACLE-TASK')
+CANDIDATES.update({mode: 32 for mode in ORACLE_MODES})
 MODES = tuple(CANDIDATES)
 TRAJECTORY_SPECS = {
     'A4-16-RUIMING': ('block16', .25),
