@@ -38,7 +38,7 @@ class BranchOutcome:
     latents: np.ndarray          # [N, B, D] float32, NaN where a block was not reached
     available: np.ndarray        # [N, B] bool
     executed_steps: np.ndarray   # [N] control steps actually simulated
-    executable: np.ndarray       # [N] first block completes without a physics error
+    executable: np.ndarray       # [N] no physics error before the first block ends (early success counts)
     success: np.ndarray          # [N] official success (hold counter) reached inside the branch
     success_step: np.ndarray     # [N] control step of success within the branch, -1 if none
     end_count: np.ndarray        # [N] hands-free tower count after the last simulated step
@@ -127,7 +127,11 @@ class BranchOracle:
         for (candidate, block), latent in zip(owners, encoded):
             latents[candidate, block] = latent
             available[candidate, block] = True
-        executable = (executed >= first_block) & available.any(-1)
+        # Only a physics error before the first block ends rules a candidate out. A branch that reaches
+        # official success inside its first block stops early but is a legitimate (best) choice: the
+        # real episode would terminate at the same step.
+        failed_early = np.array([error is not None for error in errors]) & (executed < first_block)
+        executable = available.any(-1) & ~failed_early
         return BranchOutcome(latents, available, executed, executable, success, success_step, end_count,
                              min_count, errors, int(count_before), budget)
 

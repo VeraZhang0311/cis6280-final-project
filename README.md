@@ -12,9 +12,12 @@ then latent cost), which bounds the gain from a better score. If neither beats
 A4-32, the actor's proposals are the bottleneck. Both modes also log the WM's
 pick, so the traces measure closed-loop WM agreement and regret.
 
-Unit tests pass (59/59) and a GRASP smoke run completed. The matched
-20-scene x seeds 0/2/3 job (180 episodes with a fresh A4-32 control) was
-submitted on November 28 as Slurm `1575613`. No results are claimed yet.
+Unit tests pass (60/60) and a GRASP smoke run completed. The first matched
+20-scene x seeds 0/2/3 job (Slurm `1575613`) stopped after 5 h on an oracle bug:
+a branch that reached official success inside its first block was treated as
+non-executable. The fix and a regression test are in; the full 180-episode run
+(with a fresh A4-32 control) was resubmitted on November 29 as Slurm `1576623`.
+No results are claimed yet.
 
 - [Method, logged evidence and interpretation](notes/v2/oracle/README.md)
 - [Frozen plan](notes/v2/oracle/plan.json) and [launch receipt](notes/v2/oracle/launch.json)

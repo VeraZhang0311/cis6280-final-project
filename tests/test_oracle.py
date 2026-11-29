@@ -165,6 +165,27 @@ class BranchTests(unittest.TestCase):
         self.assertEqual(result.available[0].tolist(), [True]+[False]*15)
         self.assertEqual(self.sim.elapsed_steps, 30)
 
+    def test_success_inside_the_first_block_is_executable_and_preferred(self):
+        # Regression (job 1575613): with the real hold counter at 7, every hands-free branch
+        # succeeds after 3 steps. Such branches must stay selectable, not count as failures.
+        from assignment.training.planning.oracle import select_oracle
+        self.sim.value = 4.
+        self.sim.history.append(dict(count=4, released=True))
+        self.env.hold = 7
+        raw = np.zeros((3, 16, 5, 25), np.float32)
+        raw[1, :, :, 2] = 1.                          # keeps touching a box: the hold counter stays at 0
+        raw[2, 0, 1, 1] = .75                         # physics error at step 2, before success
+        result = self.oracle.evaluate(raw, self.encode)
+        self.assertEqual(result.success.tolist(), [True, False, False])
+        self.assertEqual(result.executed_steps.tolist(), [3, 80, 1])
+        self.assertEqual(result.executable.tolist(), [True, True, False])
+        distances = torch.tensor(np.where(result.available, 1., 0.), dtype=torch.float32)
+        for mode in ('A4-32-ORACLE-TASK', 'A4-32-ORACLE-LATENT'):
+            self.assertEqual(select_oracle(mode, distances, result).task_pick, 0)
+        only = self.oracle.evaluate(np.zeros((2, 16, 5, 25), np.float32), self.encode)
+        self.assertEqual(only.executable.tolist(), [True, True])  # all succeed early: no crash
+        self.assertEqual(select_oracle('A4-32-ORACLE-LATENT', torch.zeros(2, 16), only).best, 0)
+
     def test_summary_pools_agreement_drops_and_regret(self):
         from assignment.training.planning.oracle import episode_summary, pooled_summary
         trace = dict(wm_selected_candidate=0, oracle_latent_selected_candidate=1, oracle_task_selected_candidate=1,

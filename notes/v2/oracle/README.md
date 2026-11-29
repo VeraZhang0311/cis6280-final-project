@@ -1,16 +1,39 @@
 # A4-32 simulator-oracle decomposition
 
 Status: implemented, unit-tested and smoke-tested on GRASP. The full
-20-scene x seeds 0/2/3 run (180 episodes) was submitted on November 28 as Slurm
-`1575613` (batch partition, one L40 on `dj-l40-0`, 16 workers); see
-[launch.json](launch.json). The job's fresh A4-32 control (60/60 episodes) matches
-the historical aggregate exactly (2.867 mean peak, 2.133 mean final, 14/60
-success). With 16 workers sharing the GPU, full-length oracle decisions take
-about 15.8 s on average (p95 21.9 s), so the job should take about 10–13 h.
-There are no oracle task results yet.
+20-scene x seeds 0/2/3 run (180 episodes) was resubmitted on November 29 as Slurm
+`1576623` (output `outputs/planning/v2/oracle-r2`) after the first run failed on
+an oracle bug; see [launch.json](launch.json). There are no oracle task results yet.
 
-- Unit tests: `tests/test_oracle.py` (9 tests) plus the existing goal-actor,
-  goal-policy and A5 suites, 59/59 passing on the GRASP runtime
+### Run 1 (Slurm `1575613`): failed, superseded
+
+Submitted November 28 (batch partition, one L40 on `dj-l40-0`, 16 workers). The fresh
+A4-32 control (60/60 episodes) matched the historical aggregate exactly (2.867 mean peak,
+2.133 mean final, 14/60 success). After 25 `A4-32-ORACLE-LATENT` episodes the job
+stopped after 5:04:51 with `RuntimeError: oracle_no_executable_candidate`.
+
+Cause: `BranchOracle.evaluate` marked a candidate executable only if it simulated a
+full first block (5 steps). When the real hold counter is already 6-9 (complete tower,
+hands free), a hands-free branch reaches official success after 1-4 steps and stops
+there. Those branches were marked non-executable and excluded from selection, even
+though the real episode would end in success at the same step. When all 32 candidates
+did this, selection raised. The 25 finished episodes had 4 affected decisions in 2
+episodes, both of which still succeeded later. All 94 non-executable candidates in that
+run were such early-success branches; there were no physics errors.
+
+Fix: only a physics error before the first block ends now makes a candidate
+non-executable (`failed_early`). Regression test:
+`test_success_inside_the_first_block_is_executable_and_preferred`. Resume refuses a
+changed source snapshot, so run 2 starts all three groups from scratch in a new output
+folder. The run-1 output stays in `outputs/planning/v2/oracle` as evidence and is not
+used for results.
+
+In run 1, completed oracle episodes averaged 1.67 h each (max 2.14 h, mean decision
+17.1 s, p95 30.8 s, 23/25 full length). The estimate for run 2 is therefore about
+13-14 h wall time with 16 workers.
+
+- Unit tests: `tests/test_oracle.py` (10 tests) plus the existing goal-actor,
+  goal-policy and A5 suites, 60/60 passing on the GRASP runtime
   (torch 2.11.0+cu128, mujoco 3.15.0), CPU, single-threaded math.
 - Smoke: Slurm job `1575534`, one L40 on `ll-l40-0`, scene `100038`, sample seed 0,
   100 control steps (20 decisions per group), all three groups. COMPLETED `0:0`
@@ -63,7 +86,8 @@ Each branch runs at most 16 blocks and stops where the real episode would
 stop: at the episode horizon (1795 control steps), the simulator time limit,
 official success (the `StackTaskEnv` 10-step hands-free hold counter, continued
 from its real value), or a physics error. A candidate whose first block raises a
-physics error is never selected. Physics, controller targets, score history
+physics error is never selected. A candidate that reaches success inside its
+first block remains selectable. Physics, controller targets, score history
 and MuJoCo warning counters are restored after each decision with the same
 `snapshot/restore` used by A5 collection, so the real episode continues from
 an unchanged state. The next real observation is compared to the selected
@@ -111,11 +135,14 @@ W=/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01
 sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
   --export=ALL,TASK_ROOT=$W --output=$W/logs/smoke-%j.log scripts/smoke_oracle.sbatch
 sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
-  --cpus-per-task=20 --export=ALL,TASK_ROOT=$W --output=$W/logs/oracle-%j.log scripts/evaluate_oracle.sbatch
+  --cpus-per-task=20 --export=ALL,TASK_ROOT=$W,OUT=outputs/planning/v2/oracle-r2 \
+  --output=$W/logs/oracle-r2-%j.log scripts/evaluate_oracle.sbatch
+python scripts/report_oracle.py outputs/planning/v2/oracle-r2
 ```
 
 When liu-compute has no free L40, submit the same job to the shared `batch`
 partition with `--partition=batch --gres=gpu:l40:1`, as the historical A4-120k
 evaluation did. The fresh same-job A4-32 control keeps the comparison matched
 either way. The full job resumes from atomically completed episodes when requeued.
-Results land in `$W/outputs/planning/v2/oracle/`.
+Results land in `$W/outputs/planning/v2/oracle-r2/` (run 1's failed output is
+in `$W/outputs/planning/v2/oracle/`).
