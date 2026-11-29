@@ -15,9 +15,11 @@ pick, so the traces measure closed-loop WM agreement and regret.
 Unit tests pass (60/60) and a GRASP smoke run completed. The first matched
 20-scene x seeds 0/2/3 job (Slurm `1575613`) stopped after 5 h on an oracle bug:
 a branch that reached official success inside its first block was treated as
-non-executable. The fix and a regression test are in; the full 180-episode run
-(with a fresh A4-32 control) was resubmitted on November 29 as Slurm `1576623`.
-No results are claimed yet.
+non-executable. Run 2 (Slurm `1576623`) was preempted on the shared `batch`
+partition and could not resume because of a manifest-comparison bug (tuples vs JSON
+lists). Both bugs are fixed, with regression tests. The full 180-episode run (with a
+fresh A4-32 control) is queued on the lab's non-preemptible `liu-compute` partition
+as Slurm `1576984`. No results are claimed yet.
 
 - [Method, logged evidence and interpretation](notes/v2/oracle/README.md)
 - [Frozen plan](notes/v2/oracle/plan.json) and [launch receipt](notes/v2/oracle/launch.json)

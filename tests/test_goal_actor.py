@@ -485,6 +485,11 @@ class ReportingTests(unittest.TestCase):
                 validate_resume(original, dict(original, **{key: 'changed'}))
         with self.assertRaisesRegex(ValueError, 'source snapshot'):
             validate_resume(original, dict(original, code=dict(source_sha256={'agent.py': 'def'})))
+        # Regression (Slurm 1576623 requeue): tuples in the live manifest equal their JSON lists.
+        live = dict(original, config=dict(trajectory_specs={'A4-32-T1': ('block16', .25)}))
+        validate_resume(json.loads(json.dumps(live)), live)
+        with self.assertRaises(ValueError):
+            validate_resume(json.loads(json.dumps(live)), dict(live, config=dict(trajectory_specs={'A4-32-T1': ('block16', .5)})))
 
     def test_censoring_and_scene_grouped_pairs(self):
         from assignment.training.planning.evaluate_goal_actor import km_median, paired_comparisons, summarize

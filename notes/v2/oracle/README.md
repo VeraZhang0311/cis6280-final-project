@@ -1,9 +1,27 @@
 # A4-32 simulator-oracle decomposition
 
 Status: implemented, unit-tested and smoke-tested on GRASP. The full
-20-scene x seeds 0/2/3 run (180 episodes) was resubmitted on November 29 as Slurm
-`1576623` (output `outputs/planning/v2/oracle-r2`) after the first run failed on
-an oracle bug; see [launch.json](launch.json). There are no oracle task results yet.
+20-scene x seeds 0/2/3 run (180 episodes) is queued on the lab's non-preemptible
+`liu-compute` partition as Slurm `1576984` (run 3, output
+`outputs/planning/v2/oracle-r3`). Run 1 failed on an oracle bug and run 2 on a resume
+bug after preemption; see [launch.json](launch.json). There are no oracle task results yet.
+
+### Run 2 (Slurm `1576623`): preempted, resume failed, superseded
+
+Submitted November 29 to the shared `batch` partition. It ran 22:40 on `dj-l40-0` and
+completed the 60 A4-32 episodes, then was PREEMPTED. `batch` jobs are requeued when the
+node owner's partition, or an `ll-med` job on the `ll-l40` nodes, needs the GPU. On
+restart, `validate_resume` rejected the run (`requires the same config`). The live manifest
+holds `TRAJECTORY_SPECS` values as tuples, but `run.json` reads them back as lists, so the
+check could never pass after any requeue. This was a pre-existing bug shared by all
+evaluation runs. Fix: compare the JSON-normalized live manifest (regression check in
+`test_resume_rejects_changed_checkpoint_configuration_or_source`). Checked against run 2's
+`run.json`: raw config unequal, normalized config equal.
+
+Run 3 uses `liu-compute` with QoS `ll-med`. That partition is not preempted by `batch`
+or owner jobs, which matters because a single oracle episode takes 1.67 h and every
+preemption discards all in-progress episodes. The log uses `--open-mode=append`, so a
+requeue no longer overwrites it.
 
 ### Run 1 (Slurm `1575613`): failed, superseded
 
@@ -24,13 +42,15 @@ run were such early-success branches; there were no physics errors.
 Fix: only a physics error before the first block ends now makes a candidate
 non-executable (`failed_early`). Regression test:
 `test_success_inside_the_first_block_is_executable_and_preferred`. Resume refuses a
-changed source snapshot, so run 2 starts all three groups from scratch in a new output
-folder. The run-1 output stays in `outputs/planning/v2/oracle` as evidence and is not
+changed source snapshot, so the next run starts all three groups from scratch in a new
+output folder. The run-1 output stays in `outputs/planning/v2/oracle` as evidence and is not
 used for results.
 
 In run 1, completed oracle episodes averaged 1.67 h each (max 2.14 h, mean decision
 17.1 s, p95 30.8 s, 23/25 full length). The estimate for run 2 is therefore about
 13-14 h wall time with 16 workers.
+
+- Unit tests (run 3 source): 60/60 on the GRASP runtime.
 
 - Unit tests: `tests/test_oracle.py` (10 tests) plus the existing goal-actor,
   goal-policy and A5 suites, 60/60 passing on the GRASP runtime
@@ -135,14 +155,15 @@ W=/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01
 sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
   --export=ALL,TASK_ROOT=$W --output=$W/logs/smoke-%j.log scripts/smoke_oracle.sbatch
 sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
-  --cpus-per-task=20 --export=ALL,TASK_ROOT=$W,OUT=outputs/planning/v2/oracle-r2 \
-  --output=$W/logs/oracle-r2-%j.log scripts/evaluate_oracle.sbatch
-python scripts/report_oracle.py outputs/planning/v2/oracle-r2
+  --cpus-per-task=20 --mem=64G --time=1-00:00:00 --open-mode=append \
+  --export=ALL,TASK_ROOT=$W,OUT=outputs/planning/v2/oracle-r3 \
+  --output=$W/logs/oracle-r3-%j.log scripts/evaluate_oracle.sbatch
+python scripts/report_oracle.py outputs/planning/v2/oracle-r3
 ```
 
-When liu-compute has no free L40, submit the same job to the shared `batch`
-partition with `--partition=batch --gres=gpu:l40:1`, as the historical A4-120k
-evaluation did. The fresh same-job A4-32 control keeps the comparison matched
-either way. The full job resumes from atomically completed episodes when requeued.
-Results land in `$W/outputs/planning/v2/oracle-r2/` (run 1's failed output is
-in `$W/outputs/planning/v2/oracle/`).
+Avoid the shared `batch` partition for the full oracle run: it is preemptible, and each
+preemption discards all in-progress 1.7 h episodes (run 2 was preempted after 23 min).
+The fresh same-job A4-32 control keeps the comparison matched on any node. The full job
+resumes from atomically completed episodes when requeued. Results land in
+`$W/outputs/planning/v2/oracle-r3/`. Superseded outputs: run 1 in
+`$W/outputs/planning/v2/oracle/`, run 2 in `$W/outputs/planning/v2/oracle-r2/`.

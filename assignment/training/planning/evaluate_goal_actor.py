@@ -90,6 +90,9 @@ def completed_episode(job):
 
 
 def validate_resume(previous, current):
+    # run.json is a JSON round trip (tuples such as TRAJECTORY_SPECS values come back as lists),
+    # so compare the current manifest in the same form.
+    current = json.loads(json.dumps(current, allow_nan=False))
     for key in ('groups', 'scene_seeds', 'sample_seeds', 'split', 'policy_seed', 'models', 'actor_config',
                 'actor_interface', 'training_source', 'config', 'task', 'runtime'):
         if previous[key] != current[key]:

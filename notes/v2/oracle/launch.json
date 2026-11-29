@@ -1,8 +1,8 @@
 {
-  "schema": "v2-a4-32-oracle-launch-v2",
-  "status": "run 2 submitted (run 1 failed on an oracle bug)",
+  "schema": "v2-a4-32-oracle-launch-v3",
+  "status": "run 3 queued on liu-compute (run 1 failed on an oracle bug; run 2 was preempted and failed to resume)",
   "branch": "tianzi/v2.0-integration",
-  "base_commit": "2fcb8659d00155c10b25449bb6ce00deb1b3c06a",
+  "base_commit": "0622642ee081c2c128b4f6e30e91c93faac5c1b6",
   "workspace": "/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01",
   "runtime_python": "/mnt/projects/ll/tianzizh/hoi_data_pipeline_runtime_20261029/bin/python (torch 2.11.0+cu128, mujoco 3.15.0, numpy 2.5.1)",
   "plan": "notes/v2/oracle/plan.json",
@@ -10,32 +10,52 @@
   "episodes_per_group": 60,
   "expected_episodes": 180,
   "smoke_job": {"id": "1575534", "state": "COMPLETED", "exit": "0:0", "elapsed": "00:06:22", "node": "ll-l40-0", "gpu": "NVIDIA L40"},
-  "run_2": {
-    "id": "1576623",
-    "submitted_utc": "2026-11-29T01:35:54Z",
-    "state_at_submission": "PENDING (Priority): all L40s on dj-l40-0 and ll-l40-0/1/2 allocated",
+  "run_3": {
+    "id": "1576984",
+    "submitted_utc": "2026-11-29T03:55:14Z",
+    "state_at_submission": "PENDING (Resources); Slurm's conservative start estimate 2026-11-30T00:12:55 cluster local time",
     "account": "liu-account",
-    "partition": "batch",
-    "qos": "normal",
+    "partition": "liu-compute",
+    "qos": "ll-med",
+    "partition_choice": "user chose the lab's non-preemptible partition after run 2 was preempted on batch; an oracle episode takes about 1.7 h and every preemption discards all in-progress episodes",
     "gres": "gpu:l40:1",
     "cpus": 20,
     "mem": "64G",
     "time_limit": "1-00:00:00",
     "requeue": true,
-    "log": "logs/oracle-r2-1576623.log",
-    "output": "outputs/planning/v2/oracle-r2",
-    "unit_tests": "60/60 on the GRASP login node (CPU, single-threaded): test_oracle (10, including the regression test), test_goal_actor, test_goal_policy, test_onpolicy_a5",
+    "open_mode": "append",
+    "log": "logs/oracle-r3-1576984.log",
+    "output": "outputs/planning/v2/oracle-r3",
+    "unit_tests": "60/60 on the GRASP login node (CPU, single-threaded): test_oracle (10), test_goal_actor (with the resume regression check), test_goal_policy, test_onpolicy_a5",
     "projected_wall": "about 13-14 h once running (run-1 oracle episodes averaged 1.67 h with 16 workers)",
     "file_sha256": {
       "notes/v2/oracle/plan.json": "cb353b70a751cefaedafffc7ac0453ac9407928f131edc84a36db2dbc96d98d7",
       "scripts/evaluate_oracle.sbatch": "efe7a6425c5f80ab5165ebf298faf4a175f904ac84f34aa464fc9f43a11a2639",
       "assignment/training/planning/oracle.py": "79f37fff80af3af68a62e492580cf36adddaede0e9838effde17fbb7ed95b15e",
       "assignment/training/planning/goal_actor.py": "cb7b31055681782e13b1224a9f1bf835c73b382a9804851331762317f86e72df",
-      "assignment/training/planning/evaluate_goal_actor.py": "d42593be4014a6d92f011ec083673bb056aa1e36168ec9e7fca0aabe85df351e",
+      "assignment/training/planning/evaluate_goal_actor.py": "0b2b6f711a6df334ebd318dcfbfa5551db8d314d1d8f3a437cdf3dfa641b119d",
       "assignment/training/planning/variants.py": "989e5e7b017eff11ebc2f46028b07c1415374a2a506a58b5336dcaf4f7d468a6",
-      "tests/test_oracle.py": "35d5a94d340873967872ee841f3dc2611c7375d9de9840c54c894f047fd6ced4"
+      "tests/test_oracle.py": "35d5a94d340873967872ee841f3dc2611c7375d9de9840c54c894f047fd6ced4",
+      "tests/test_goal_actor.py": "f29052115fb9a4d665c666d90cd70d22e076e4f72e6e4a043cf3879b1b139fd9"
     },
-    "file_sha256_rule": "LF content (carriage returns removed), as committed. Only oracle.py and tests/test_oracle.py changed from run 1 (d117665)."
+    "file_sha256_rule": "LF content (carriage returns removed), as committed. Relative to run 2, only evaluate_goal_actor.py (validate_resume) and tests/test_goal_actor.py changed."
+  },
+  "run_2": {
+    "id": "1576623",
+    "state": "PREEMPTED after 00:22:40 on dj-l40-0 (A4-32 60/60 done), requeued, then FAILED 1:0 after 00:00:04",
+    "submitted_utc": "2026-11-29T01:35:54Z",
+    "partition": "batch",
+    "qos": "normal",
+    "output": "outputs/planning/v2/oracle-r2 (superseded; holds the 60 A4-32 episodes)",
+    "error": "ValueError: Evaluation resume requires the same config",
+    "cause": "validate_resume compared the live manifest (TRAJECTORY_SPECS values are tuples) with run.json (read back as lists), so resume after any requeue failed. Pre-existing; checked on GRASP: raw config unequal, JSON-normalized equal.",
+    "fix": "validate_resume compares json.loads(json.dumps(current))",
+    "log_note": "the requeued attempt overwrote logs/oracle-r2-1576623.log; run 3 uses --open-mode=append",
+    "file_sha256": {
+      "assignment/training/planning/oracle.py": "79f37fff80af3af68a62e492580cf36adddaede0e9838effde17fbb7ed95b15e",
+      "assignment/training/planning/evaluate_goal_actor.py": "d42593be4014a6d92f011ec083673bb056aa1e36168ec9e7fca0aabe85df351e",
+      "other files": "as in run_3.file_sha256"
+    }
   },
   "run_1": {
     "id": "1575613",
@@ -56,7 +76,8 @@
     "oracle_timing": "completed ORACLE-LATENT episodes: mean 1.67 h, max 2.14 h, 23/25 full length; decision mean 17.1 s, p95 30.8 s with 16 workers",
     "file_sha256": {
       "assignment/training/planning/oracle.py": "158388f7072e5d1aaaa8f3d99f1a693ee42f6d43d61a0b18953f2a604479603e",
-      "other files": "as in run_2.file_sha256"
+      "assignment/training/planning/evaluate_goal_actor.py": "d42593be4014a6d92f011ec083673bb056aa1e36168ec9e7fca0aabe85df351e",
+      "other files": "as in run_3.file_sha256"
     },
     "workspace_crlf_sha256": {
       "notes/v2/oracle/plan.json": "3e8a97843bda4955a1ec189dacb985c86e27eb16aa119ec71780bdf24e987009",
@@ -65,5 +86,5 @@
       "assignment/training/planning/variants.py": "2d59293828a503ffe5cf36b66a9a27d9a27eec0b9beea44ce3f6181056142d66"
     }
   },
-  "note": "No task results are claimed until run 2 completes and RESULTS.md is generated with scripts/report_oracle.py outputs/planning/v2/oracle-r2."
+  "note": "No task results are claimed until run 3 completes and RESULTS.md is generated with scripts/report_oracle.py outputs/planning/v2/oracle-r3."
 }
