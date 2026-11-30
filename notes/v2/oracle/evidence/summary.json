@@ -1,0 +1,301 @@
+{
+  "groups": {
+    "A4-32": {
+      "episodes": 60,
+      "mean_peak_boxes": 2.8666666666666667,
+      "mean_final_boxes": 2.1333333333333333,
+      "mean_peak_to_final_loss": 0.7333333333333333,
+      "success": 0.23333333333333334,
+      "peak_reached": {
+        "1": 0.9666666666666667,
+        "2": 0.8833333333333333,
+        "3": 0.6833333333333333,
+        "4": 0.3333333333333333
+      },
+      "final_reached": {
+        "1": 0.95,
+        "2": 0.6333333333333333,
+        "3": 0.31666666666666665,
+        "4": 0.23333333333333334
+      },
+      "mean_decision_s": 0.4294373639997804,
+      "p95_decision_s": 0.4798613736405969,
+      "calls": {
+        "encoder": 20469,
+        "policy": 20469,
+        "policy_velocity": 204690,
+        "action_encoder": 20469,
+        "wm_rollout": 20469,
+        "predictor": 327504
+      },
+      "first_to_second": {
+        "at_risk": 58,
+        "events": 53,
+        "censored": 5,
+        "conversion": 0.9137931034482759,
+        "km_median_s": 33.800000000000004
+      },
+      "third_to_fourth": {
+        "at_risk": 41,
+        "events": 20,
+        "censored": 21,
+        "conversion": 0.4878048780487805,
+        "km_median_s": 47.300000000000004
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 20,
+        "retained": 14,
+        "rate": 0.7
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 20469,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    },
+    "A4-32-ORACLE-LATENT": {
+      "episodes": 60,
+      "mean_peak_boxes": 3.4833333333333334,
+      "mean_final_boxes": 2.6,
+      "mean_peak_to_final_loss": 0.8833333333333333,
+      "success": 0.4666666666666667,
+      "peak_reached": {
+        "1": 1.0,
+        "2": 0.9666666666666667,
+        "3": 0.8833333333333333,
+        "4": 0.6333333333333333
+      },
+      "final_reached": {
+        "1": 0.8833333333333333,
+        "2": 0.7166666666666667,
+        "3": 0.5333333333333333,
+        "4": 0.4666666666666667
+      },
+      "mean_decision_s": 17.491776754990134,
+      "p95_decision_s": 30.16421956382692,
+      "calls": {
+        "encoder": 19377,
+        "policy": 19377,
+        "policy_velocity": 193770,
+        "action_encoder": 19377,
+        "wm_rollout": 19377,
+        "predictor": 310032,
+        "oracle_branches": 620064,
+        "oracle_control_steps": 48032652,
+        "oracle_frames": 9615656
+      },
+      "first_to_second": {
+        "at_risk": 60,
+        "events": 58,
+        "censored": 2,
+        "conversion": 0.9666666666666667,
+        "km_median_s": 33.7
+      },
+      "third_to_fourth": {
+        "at_risk": 53,
+        "events": 38,
+        "censored": 15,
+        "conversion": 0.7169811320754716,
+        "km_median_s": 42.0
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 38,
+        "retained": 28,
+        "rate": 0.7368421052631579
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 19377,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      },
+      "oracle": {
+        "decisions": 19377,
+        "wm_agrees_latent": 0.3040202301697889,
+        "wm_agrees_task": 0.29049904525984416,
+        "latent_agrees_task": 0.9425091603447386,
+        "task_informative": 0.15095215977705528,
+        "wm_pick_drop_rate": 0.02750683800381896,
+        "latent_pick_drop_rate": 0.024978066780203333,
+        "task_pick_drop_rate": 0.00841203488672137,
+        "selected_drop_rate": 0.024978066780203333,
+        "wm_pick_misses_success": 262,
+        "mean_wm_task_count_gap": 0.07803065490013934,
+        "mean_wm_latent_regret": 0.5691207808970178,
+        "non_executable_candidates": 0,
+        "branch_errors": 0,
+        "realized_block1_checks": 19317,
+        "mean_realized_block1_error": 0.0017510326734759007,
+        "max_realized_block1_error": 0.011690827086567879,
+        "oracle_hours": 93.43993155626114
+      }
+    },
+    "A4-32-ORACLE-TASK": {
+      "episodes": 60,
+      "mean_peak_boxes": 3.6,
+      "mean_final_boxes": 3.283333333333333,
+      "mean_peak_to_final_loss": 0.31666666666666665,
+      "success": 0.6,
+      "peak_reached": {
+        "1": 1.0,
+        "2": 0.95,
+        "3": 0.9333333333333333,
+        "4": 0.7166666666666667
+      },
+      "final_reached": {
+        "1": 1.0,
+        "2": 0.9166666666666666,
+        "3": 0.75,
+        "4": 0.6166666666666667
+      },
+      "mean_decision_s": 18.109545120281073,
+      "p95_decision_s": 31.396536548016595,
+      "calls": {
+        "encoder": 19042,
+        "policy": 19042,
+        "policy_velocity": 190420,
+        "action_encoder": 19042,
+        "wm_rollout": 19042,
+        "predictor": 304672,
+        "oracle_branches": 609344,
+        "oracle_control_steps": 47107268,
+        "oracle_frames": 9431642
+      },
+      "first_to_second": {
+        "at_risk": 60,
+        "events": 57,
+        "censored": 3,
+        "conversion": 0.95,
+        "km_median_s": 32.7
+      },
+      "third_to_fourth": {
+        "at_risk": 56,
+        "events": 43,
+        "censored": 13,
+        "conversion": 0.7678571428571429,
+        "km_median_s": 43.7
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 43,
+        "retained": 37,
+        "rate": 0.8604651162790697
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 19042,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      },
+      "oracle": {
+        "decisions": 19042,
+        "wm_agrees_latent": 0.3033294821972482,
+        "wm_agrees_task": 0.2867871021951476,
+        "latent_agrees_task": 0.9371914714840878,
+        "task_informative": 0.15975212687742885,
+        "wm_pick_drop_rate": 0.02557504463816826,
+        "latent_pick_drop_rate": 0.024892343241256172,
+        "task_pick_drop_rate": 0.0028358365717886776,
+        "selected_drop_rate": 0.0028358365717886776,
+        "wm_pick_misses_success": 292,
+        "mean_wm_task_count_gap": 0.07908833105766201,
+        "mean_wm_latent_regret": 0.571063589417518,
+        "non_executable_candidates": 0,
+        "branch_errors": 0,
+        "realized_block1_checks": 18982,
+        "mean_realized_block1_error": 0.0017682337280571954,
+        "max_realized_block1_error": 0.008771825581789017,
+        "oracle_hours": 95.08040702150022
+      }
+    }
+  },
+  "paired_comparisons": {
+    "A4-32-ORACLE-LATENT_minus_A4-32": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.6166666666666666,
+          "ci95": [
+            0.26666666666666666,
+            1.0166666666666668
+          ]
+        },
+        "final_boxes": {
+          "difference": 0.4666666666666667,
+          "ci95": [
+            -0.08333333333333329,
+            0.9333333333333333
+          ]
+        },
+        "success": {
+          "difference": 0.2333333333333333,
+          "ci95": [
+            0.05000000000000001,
+            0.38333333333333336
+          ]
+        }
+      }
+    },
+    "A4-32-ORACLE-TASK_minus_A4-32": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.7333333333333332,
+          "ci95": [
+            0.4333333333333333,
+            1.0833333333333333
+          ]
+        },
+        "final_boxes": {
+          "difference": 1.15,
+          "ci95": [
+            0.7833333333333334,
+            1.55
+          ]
+        },
+        "success": {
+          "difference": 0.36666666666666664,
+          "ci95": [
+            0.18333333333333332,
+            0.55
+          ]
+        }
+      }
+    },
+    "A4-32-ORACLE-TASK_minus_A4-32-ORACLE-LATENT": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.11666666666666667,
+          "ci95": [
+            -0.06666666666666667,
+            0.3166666666666666
+          ]
+        },
+        "final_boxes": {
+          "difference": 0.6833333333333333,
+          "ci95": [
+            0.19999999999999996,
+            1.1833333333333331
+          ]
+        },
+        "success": {
+          "difference": 0.13333333333333336,
+          "ci95": [
+            -0.05,
+            0.3333333333333333
+          ]
+        }
+      }
+    }
+  },
+  "reference_groups": [],
+  "wall_s": 48037.42646404728,
+  "wall_scope": "current_attempt"
+}

@@ -1,6 +1,6 @@
 > **For collaborators: DO NOT make changes directly on this branch. Create your own branch from `tianzi-branch/v2.0` and commit/push your work there. Keep this branch as the shared experiment reference.**
 
-## A4-32 simulator-oracle decomposition (running)
+## A4-32 simulator-oracle decomposition
 
 Neither the A5 on-policy WM nor the member planner variants improved on A4-32,
 so this diagnostic asks which component limits it. At every decision the same
@@ -12,16 +12,33 @@ then latent cost), which bounds the gain from a better score. If neither beats
 A4-32, the actor's proposals are the bottleneck. Both modes also log the WM's
 pick, so the traces measure closed-loop WM agreement and regret.
 
-Unit tests pass (60/60) and a GRASP smoke run completed. The first matched
-20-scene x seeds 0/2/3 job (Slurm `1575613`) stopped after 5 h on an oracle bug:
-a branch that reached official success inside its first block was treated as
-non-executable. Run 2 (Slurm `1576623`) was preempted on the shared `batch`
-partition and could not resume because of a manifest-comparison bug (tuples vs JSON
-lists). Both bugs are fixed, with regression tests. The full 180-episode run (with a
-fresh A4-32 control) is queued on the lab's non-preemptible `liu-compute` partition
-as Slurm `1576984`. No results are claimed yet.
+**Result: both the WM and the score limit A4-32, at different stages.** Run 3 (Slurm
+`1576984`) completed all 180 episodes (20 development scenes x seeds 0/2/3) with exit
+`0:0`. The fresh A4-32 control reproduced the historical aggregate exactly.
 
-- [Method, logged evidence and interpretation](notes/v2/oracle/README.md)
+| Group | Mean peak | Mean final | Success |
+| --- | ---: | ---: | ---: |
+| A4-32 | 2.867 | 2.133 | 14/60 |
+| A4-32-ORACLE-LATENT | 3.483 | 2.600 | 28/60 |
+| A4-32-ORACLE-TASK | 3.600 | 3.283 | 36/60 |
+
+- **WM.** Real latents under the unchanged score add +0.62 peak [+0.27, +1.02] and
+  +23 pp success [+5, +38]. In closed loop the WM's pick matches the latent oracle's
+  pick in only 30% of decisions.
+- **Score.** With real latents, the min-over-blocks score still drops boxes after the
+  peak (loss 0.88 vs 0.32 for task ranking). Ranking the same branches by outcome adds
+  +0.68 final boxes [+0.20, +1.18] over ORACLE-LATENT.
+- **Actor.** Its 32 proposals are not the first limit. Ranked by outcome they reach
+  36/60 success, and ORACLE-TASK beats A4-32 in 17 of 20 scenes (summed final boxes)
+  and loses in none.
+
+The intervals are 95% scene-bootstrap intervals. The oracles are upper bounds for this
+actor and candidate budget, not deployable planners. Runs 1 (oracle bug) and 2
+(preempted, then a resume bug) failed. Both bugs are fixed, with regression tests.
+
+- [Results, interpretation and next steps](notes/v2/oracle/README.md),
+  [generated report](notes/v2/oracle/RESULTS.md) and
+  [180-episode evidence](notes/v2/oracle/evidence/oracle-r3-evidence-180.tar.gz)
 - [Frozen plan](notes/v2/oracle/plan.json) and [launch receipt](notes/v2/oracle/launch.json)
 
 ## A4-32 LOCAL-HOLD follow-up

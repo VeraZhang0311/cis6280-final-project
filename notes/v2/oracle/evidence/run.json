@@ -1,0 +1,336 @@
+{
+  "code": {
+    "commit": null,
+    "branch": null,
+    "dirty": null,
+    "status": null,
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source_sha256": {
+      "assignment/training/__init__.py": "415ebb93c0b729e93cd5318b9d90b9995a0a4a7620e74ef2e9319083df9bf43e",
+      "assignment/training/_cli.py": "9e9f1ce686576cae4819f44d191252f4f5e0f291e756ca560559c9536a0b6f87",
+      "assignment/training/data/__init__.py": "cd7e1416b666fe54f6004bae60d727582a727cfb1a39b13c854754d85d57adac",
+      "assignment/training/data/cache.py": "11f01dab6ebe385b04c6e9c244e30c544a76db85e88473c4078ac4f72754f525",
+      "assignment/training/data/collect.py": "59ff67a2e21042d280d6b634b113fa5f9451aa37bec4670d1c70816de5adca32",
+      "assignment/training/data/collect_goal_onpolicy.py": "f49d18069aa50e428fb9673a631ff1227e19d5faa1dc9479bdefb964dae48d63",
+      "assignment/training/data/collect_onpolicy.py": "00ab3d1a37f27bde1a74305118f5aa99aab1e0cefd4e97a9876f856fe7eebdd0",
+      "assignment/training/data/encode.py": "4f44ad91c11ee65ab73c1e6a3eedbe97cdb6055fa8855b7a1cd364e0d3f6fa1f",
+      "assignment/training/data/recording.py": "b961ee620cb16fb44eaba1831d78e09d8224a463725287d93263c3851eaae07a",
+      "assignment/training/data/scripted.py": "f776ee27d10e113cfa5a6f26166e7cebc82e87d3f3e80d42c64b6c14c169f2e7",
+      "assignment/training/data/signals.py": "b539c6fefb1b5ae8b1863f02e2d47a21dbcd6932ec43f00a736da30a1968a49a",
+      "assignment/training/data/task.py": "3e6ea0528795c33a3ce0b32a610107086c97c30d6ff2d7787de459be2f057ff5",
+      "assignment/training/data/teacher.py": "b9148c4ca227c6e6c34c2b9d4e184a25e5902b5306106559e6e3908b70932259",
+      "assignment/training/planning/__init__.py": "b17115ff89f9e9f1e0636f180629eefbd37a690dcf36b742e8af8b1e4bebfd57",
+      "assignment/training/planning/agent.py": "216733b83b6384439804dcdbebfc4242eab437205ca481444fe996e805fad843",
+      "assignment/training/planning/evaluate.py": "575c50f8ea294b10a1feeee82c72a88aeb33734b445d719e27c503d6f45feedd",
+      "assignment/training/planning/evaluate_goal_actor.py": "c1e320b1347fc83145837b1d1bb6dd5594f105f98847f2e39baca0ebf3eb15c4",
+      "assignment/training/planning/goal_actor.py": "46f5c92b82ccbe0bf3b68a56d15ace317d18388dd7c238f9dbfef4d31821d7be",
+      "assignment/training/planning/goals.py": "b9ad2086f6e931b32d55bef0ff31f2bbf204820975923ffa241631c79bc9f762",
+      "assignment/training/planning/oracle.py": "79f37fff80af3af68a62e492580cf36adddaede0e9838effde17fbb7ed95b15e",
+      "assignment/training/planning/variants.py": "2d59293828a503ffe5cf36b66a9a27d9a27eec0b9beea44ce3f6181056142d66",
+      "assignment/training/training/__init__.py": "4129e6134960e62ac5a9e58aeb3afbeb3334952d078d099324533ce2d7e19959",
+      "assignment/training/training/finetune_goal_onpolicy.py": "653a9645bb8cdd14b7379f8b2bcf98e99468885fa62ac7d7f6f75d0b0ec8d7c5",
+      "assignment/training/training/finetune_onpolicy.py": "9dba363dbe218bfa002436976b28ac6887fc5e34ed07292aa9d4248273ccbd25",
+      "assignment/training/training/goal_policy.py": "32a5be5aa5796a7602c66b6adcc9fcf481b30656becafb3951d762559470695a",
+      "assignment/training/training/jepa.py": "6d6ae5e7856ba980932cb3eced73b2165cff9b7182d3d0497d69f61853b4df46",
+      "assignment/training/training/onpolicy_a5.py": "3a138181cd7ea86fe13663c0da0815f41045f629a7c1362d5d5fd7b270ffc443",
+      "assignment/training/training/policy.py": "5d449737034b14470cc578e93d30333dba2824d2304917cc72daa88f905c9c1b",
+      "assignment/training/training/train_goal_policy.py": "1d88ccf28263863f888678f77a8dd4171d1356c2fffa99a482b27093d625a373",
+      "assignment/training/training/train_jepa.py": "fba21d8691a78078765b6e9e0c62c42a08e5f4c276bbe3d831ba91f3226cb99b",
+      "assignment/training/training/train_policy.py": "2fd0f3c2c85a76170bcbbb1c812f95a6095423251cb01cc14b16d07f5c59d6be",
+      "scripts/train_stack_goal_policy.py": "24f70647caf4e7a3c0315bad8adec5a2a317355c24499a689987a8eceeef6fa4"
+    }
+  },
+  "groups": [
+    "A4-32",
+    "A4-32-ORACLE-LATENT",
+    "A4-32-ORACLE-TASK"
+  ],
+  "scene_seeds": [
+    100035,
+    100038,
+    100057,
+    100060,
+    100069,
+    100072,
+    100078,
+    100085,
+    100087,
+    100098,
+    100102,
+    100137,
+    100145,
+    100152,
+    100164,
+    100166,
+    100169,
+    100175,
+    100183,
+    100186
+  ],
+  "sample_seeds": [
+    0,
+    2,
+    3
+  ],
+  "split": "val",
+  "policy_seed": "scene_seed + 1000000 * sample_seed",
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+    },
+    "goal_actor": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-eval120k-20261104/checkpoints/goal-actor-a4-120k-ema.pt",
+      "sha256": "755e95f0fac13fd8990436432986584ce0f8977a23eb5c8d946546fb55477ce3"
+    },
+    "official_actor": null,
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+      "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+    }
+  },
+  "actor_config": {
+    "latent_dim": 192,
+    "action_dim": 125,
+    "context": 1,
+    "horizon": 16,
+    "dim": 512,
+    "depth": 8,
+    "heads": 8,
+    "mlp": 2048
+  },
+  "actor_interface": {
+    "goal_features": "normalized_current,goal_minus_current,current_times_goal_minus_current",
+    "normalization": "shared_train_latent_mean_std",
+    "current_shape": [
+      1,
+      192
+    ],
+    "goal_shape": [
+      1,
+      192
+    ],
+    "adapter": {
+      "input_dim": 384,
+      "hidden_dim": 512,
+      "output_dim": 512,
+      "activation": "GELU",
+      "final_init": "zero"
+    },
+    "sampling": {
+      "n_steps": 10,
+      "lag": 0
+    },
+    "time_to_goal_input": false
+  },
+  "training_source": {
+    "step": 20000,
+    "cumulative_step": 120000,
+    "wandb": {
+      "project": "6280_actor",
+      "entity": "tianzizh-university-of-pennsylvania",
+      "id": "v2actor-20261104-a4-tail-s0",
+      "url": "https://forge.coreweave.com/wandb/tianzizh-university-of-pennsylvania/6280_actor/runs/v2actor-20261104-a4-tail-s0",
+      "sdk_version": "0.31.0"
+    },
+    "init_policy": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v2-eval-r2-20261104/checkpoints/goal-actor-r2-final.pt",
+      "sha256": "d039fbba25eabb9b976fff945afd6b59031cbbf11df5f916a5671dd774e234bf",
+      "model_type": "goal-df-policy-v2",
+      "parent_step": 50000
+    },
+    "evaluation_checkpoint": {
+      "cumulative_step": 120000,
+      "rule": "user_selected_intermediate_ema",
+      "original_training_selection": {
+        "rule": "final_step_ema",
+        "step": 50000,
+        "cumulative_step": 150000,
+        "metric_selection": false
+      }
+    }
+  },
+  "config": {
+    "candidates": {
+      "A1": 1,
+      "A2": 16,
+      "A3": 16,
+      "A4-16": 16,
+      "A4-32": 32,
+      "A4-32-HOLD": 32,
+      "A4-32-LOCAL-HOLD": 32,
+      "A4-16-RUIMING": 16,
+      "A4-32-T1": 32,
+      "A4-32-T2": 32,
+      "A4-32-T1-L4": 32,
+      "A4-32-T1-H8": 32,
+      "A4-32-T1-H12": 32,
+      "A4-32-T1-L4-HOLD": 32,
+      "A4-32-SHAFAA-2S": 32,
+      "A4-32-SHAFAA-4S": 32,
+      "A4-32-SHAFAA-8S": 32,
+      "A5-16": 16,
+      "A5-32": 32,
+      "A4-32-ORACLE-LATENT": 32,
+      "A4-32-ORACLE-TASK": 32
+    },
+    "planning_horizons": {
+      "A4-32-SHAFAA-2S": 4,
+      "A4-32-SHAFAA-4S": 8,
+      "A4-32-SHAFAA-8S": 16
+    },
+    "trajectory_specs": {
+      "A4-16-RUIMING": [
+        "block16",
+        0.25
+      ],
+      "A4-32-T1": [
+        "block16",
+        0.25
+      ],
+      "A4-32-T2": [
+        "block16",
+        0.5
+      ],
+      "A4-32-T1-L4": [
+        "late4_mean",
+        0.25
+      ],
+      "A4-32-T1-H8": [
+        "block8",
+        0.25
+      ],
+      "A4-32-T1-H12": [
+        "block12",
+        0.25
+      ],
+      "A4-32-T1-L4-HOLD": [
+        "late4_mean",
+        0.25
+      ]
+    },
+    "generate": 16,
+    "execute": 1,
+    "n_steps": 10,
+    "lag": 0,
+    "switch_tau": 0.25,
+    "next_goal_weight": 0.25,
+    "score_epsilon": 1e-08,
+    "action_handling": "unnormalize, clip to [-1,1], renormalize for WM/history",
+    "goal_switch": "real observation only; strict distance < tau * reference_gap",
+    "A2": "min over future blocks 1..16",
+    "T1": "normalized arrival distance + 0.05 * arrival/H + 0.25 * terminal distance",
+    "T2": "normalized arrival distance + 0.05 * arrival/H + 0.50 * terminal distance",
+    "T1_L4": "T1 with 0.25 * mean normalized distance over blocks 13..16",
+    "T1_H8": "T1 with 0.25 * normalized distance at block 8",
+    "T1_H12": "T1 with 0.25 * normalized distance at block 12",
+    "A4_32_HOLD": "A4-32 until two consecutive real observations satisfy the final-goal threshold; then minimize the late-four mean",
+    "A4_32_LOCAL_HOLD": "A4-32 until two consecutive real observations satisfy the final-goal threshold; then require four locally safe blocks and minimize first-block wrist RMS; exit after two misses",
+    "T1_L4_HOLD": "T1-L4 until two consecutive real observations satisfy the final-goal threshold; then minimize the late-four mean",
+    "A3": "eligible q<1 over blocks 1..15; q+0.25*r; otherwise A2",
+    "ORACLE_LATENT": "diagnostic: execute all 32 A4-32 candidates in a restored simulator copy for <=16 blocks (stop at horizon/time limit/success/physics error), encode the real frame after each block, choose the minimum true latent distance to the active goal; WM pick logged only",
+    "ORACLE_TASK": "diagnostic: same branches; lexicographic official success inside the branch, then hands-free tower count at branch end, then ORACLE_LATENT cost; earliest tie",
+    "oracle_timing": "decision time includes simulator branches; not comparable to A4-32",
+    "tie_break": "earliest candidate",
+    "decision_timing": "CUDA synchronized; excludes reset/render/video",
+    "call_units": "encoder batches; policy sample calls / velocity forwards; predictor autoregressive steps"
+  },
+  "task": {
+    "horizon": 1795,
+    "target_count": 4,
+    "terminate_on_ground": false,
+    "resolution": 128
+  },
+  "runtime": {
+    "device": "cuda",
+    "gpus": [
+      0
+    ],
+    "workers": 16,
+    "videos": 20,
+    "gpu": "NVIDIA L40",
+    "dtype": "torch.bfloat16",
+    "versions": {
+      "torch": "2.11.0+cu128",
+      "numpy": "2.5.1",
+      "mujoco": "3.15.0",
+      "imageio": "2.37.2"
+    }
+  },
+  "experiment": {
+    "path": "/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01/notes/v2/oracle/plan.json",
+    "sha256": "3e8a97843bda4955a1ec189dacb985c86e27eb16aa119ec71780bdf24e987009",
+    "plan": {
+      "schema": "v2-a4-32-oracle-v1",
+      "branch": "tianzi/v2.0-integration",
+      "purpose": "Upper-bound decomposition of the A4-32 gap: WM accuracy (ORACLE-LATENT) vs score/value (ORACLE-TASK) vs actor proposals",
+      "scene_seeds": [
+        100035,
+        100038,
+        100057,
+        100060,
+        100069,
+        100072,
+        100078,
+        100085,
+        100087,
+        100098,
+        100102,
+        100137,
+        100145,
+        100152,
+        100164,
+        100166,
+        100169,
+        100175,
+        100183,
+        100186
+      ],
+      "sample_seeds": [
+        0,
+        2,
+        3
+      ],
+      "models": {
+        "world_model": {
+          "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+          "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+        },
+        "goal_actor": {
+          "path": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-eval120k-20261104/checkpoints/goal-actor-a4-120k-ema.pt",
+          "sha256": "755e95f0fac13fd8990436432986584ce0f8977a23eb5c8d946546fb55477ce3"
+        },
+        "goals": {
+          "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+          "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+        }
+      },
+      "groups": [
+        "A4-32",
+        "A4-32-ORACLE-LATENT",
+        "A4-32-ORACLE-TASK"
+      ],
+      "horizon": 1795,
+      "workers": 16,
+      "videos": 20,
+      "expected_episodes": 180,
+      "comparison": "Each oracle minus the fresh same-job A4-32, plus ORACLE-TASK minus ORACLE-LATENT, paired by scene and sample seed; scene bootstrap",
+      "oracle": {
+        "candidates": "the same 32 actor samples A4-32 draws (same policy seed and RNG stream until trajectories diverge)",
+        "branches": "each candidate executed open loop from a restored simulator copy for up to 16 blocks; stop at the episode horizon, simulator time limit, official success or physics error",
+        "labels": "real frame rendered after every block and encoded with the frozen encoder; hands-free tower count and the StackTaskEnv success counter tracked every control step",
+        "latent_rule": "minimum over reached blocks of squared distance from the real latent to the active goal (the A4-32 score with real latents)",
+        "task_rule": "lexicographic: success inside the branch, then tower count at branch end, then the latent rule; earliest tie",
+        "executable": "the first block completes without a physics error; non-executable candidates are never chosen",
+        "logged": "WM (A4-32) pick, both oracle picks, per-candidate true costs, end/min tower counts, success, errors, and the realized first-block latent error"
+      },
+      "interpretation": {
+        "ORACLE-LATENT >> A4-32": "WM prediction/ranking is the bottleneck under the current score",
+        "ORACLE-LATENT ~= A4-32, ORACLE-TASK >> ORACLE-LATENT": "the latent goal-distance score is the bottleneck",
+        "ORACLE-TASK ~= A4-32": "the actor's 32 proposals are the bottleneck"
+      },
+      "scope": "Development-scene diagnostic on the same 20 scenes x sampler seeds 0/2/3 as A4-32; decision time includes simulator branches and is not comparable to A4-32"
+    }
+  },
+  "reference": null
+}

@@ -1,10 +1,114 @@
 # A4-32 simulator-oracle decomposition
 
-Status: implemented, unit-tested and smoke-tested on GRASP. The full
-20-scene x seeds 0/2/3 run (180 episodes) is queued on the lab's non-preemptible
-`liu-compute` partition as Slurm `1576984` (run 3, output
-`outputs/planning/v2/oracle-r3`). Run 1 failed on an oracle bug and run 2 on a resume
-bug after preemption; see [launch.json](launch.json). There are no oracle task results yet.
+Status: **completed.** Run 3 (Slurm `1576984`) ran on the lab's non-preemptible
+`liu-compute` partition with one L40 on `ll-l40-0`. It finished all 180 episodes
+(20 development scenes x sampler seeds 0/2/3 x three groups) with exit `0:0` after
+13:20:57, with no preemption or restart. Generated report: [RESULTS.md](RESULTS.md).
+Evidence: [summary.json](evidence/summary.json), [run.json](evidence/run.json), and the
+[180-episode bundle](evidence/oracle-r3-evidence-180.tar.gz) (episode records, report and
+job log; manifest in [bundle.json](evidence/bundle.json)). Runs 1 and 2 failed and are
+superseded (see [Run history](#run-history) and [launch.json](launch.json)).
+
+## Result
+
+Both the WM and the latent score limit A4-32, at different stages. The WM mainly limits
+how high the tower gets. The score mainly limits whether the tower is kept.
+
+| Group | Mean peak | Mean final | Success | Peak->final loss | 4-box retention |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A4-32 | 2.867 | 2.133 | 14/60 | 0.733 | 14/20 |
+| A4-32-ORACLE-LATENT | 3.483 | 2.600 | 28/60 | 0.883 | 28/38 |
+| A4-32-ORACLE-TASK | 3.600 | 3.283 | 36/60 | 0.317 | 37/43 |
+
+Paired differences, with 95% scene-bootstrap intervals:
+
+| Comparison | Peak | Final | Success (pp) |
+| --- | ---: | ---: | ---: |
+| ORACLE-LATENT − A4-32 | +0.617 [+0.267, +1.017] | +0.467 [−0.083, +0.933] | +23.3 [+5.0, +38.3] |
+| ORACLE-TASK − A4-32 | +0.733 [+0.433, +1.083] | +1.150 [+0.783, +1.550] | +36.7 [+18.3, +55.0] |
+| ORACLE-TASK − ORACLE-LATENT | +0.117 [−0.067, +0.317] | +0.683 [+0.200, +1.183] | +13.3 [−5.0, +33.3] |
+
+The fresh A4-32 control reproduces the historical aggregate exactly (2.867 / 2.133 / 14/60).
+
+- **WM prediction and ranking.** ORACLE-LATENT keeps the A4-32 score but uses real
+  latents. That alone raises peak by 0.62 and success by 23 pp, and neither interval
+  includes zero. ORACLE-TASK is 0.733 boxes ahead of A4-32 on peak. ORACLE-LATENT covers
+  0.617 of that gap (84%). Of the 36.7 pp success gap it covers 23.3 pp (64%).
+  - In closed loop, the WM's pick matches the latent-oracle pick in 30% of decisions.
+  - The mean normalized latent regret of the WM's pick is 0.57.
+  - In 262 decisions (ORACLE-LATENT episodes), the WM passed over a candidate that
+    reached official success inside its branch.
+- **Score.** ORACLE-LATENT shows what the score does when predictions are correct.
+  It loses more boxes after the peak (0.883) than A4-32 does (0.733).
+  - 10 of the 38 ORACLE-LATENT episodes that reached four boxes did not succeed. Four
+    of them ended with no boxes stacked.
+  - Ranking the same branches by task outcome cuts the loss to 0.317. Final rises by
+    0.68 [+0.20, +1.18], while peak rises by only 0.12 (interval includes zero).
+  - The score takes the minimum distance over 16 imagined blocks. It rewards the
+    closest approach to the active goal and ignores the branch's end state and the
+    risk of dropping a box.
+  - In ORACLE-LATENT episodes, the latent-oracle pick loses a box within 8 s in 2.5% of
+    decisions. The task-oracle pick does so in 0.8%.
+- **Actor proposals.** Ranked by outcome, the same 32 candidates reach 36/60 success
+  and a mean final of 3.28.
+  - Summed over its three seeds, ORACLE-TASK's final count beats A4-32 in 17 of 20
+    scenes and loses in none.
+  - The proposals are therefore not the first limit.
+  - Candidates differ in task outcome in only 15–16% of decisions, and 24/60
+    ORACLE-TASK episodes still fail. With an 8 s branch horizon and first-block
+    execution, this residual cannot be assigned to one component.
+
+Scope and caveats:
+- These are development scenes, not a held-out estimate.
+- The oracles are upper bounds for this actor, 32-candidate budget and 8 s horizon.
+  They are not deployable.
+- Episode-level gains are not monotone. Closed-loop trajectories diverge, so A4-32
+  succeeded where ORACLE-LATENT failed in 7 of 60 pairs (21 the other way). ORACLE-TASK
+  failed where ORACLE-LATENT succeeded in 10 pairs (18 the other way).
+- Branch restore stayed deterministic. The largest realized first-block latent error
+  was 0.0117. That is about 6x the smoke maximum, but still more than an order of
+  magnitude below the WM's one-step error.
+- There were no non-executable candidates or branch physics errors in 38,419 oracle
+  decisions.
+
+### Episode breakdown
+
+From the 180 episode records ([analyze_episodes.py](analyze_episodes.py) on the bundle).
+Cells show success, then mean final boxes.
+
+| Group | Seed 0 | Seed 2 | Seed 3 |
+| --- | ---: | ---: | ---: |
+| A4-32 | 4/20, 2.35 | 3/20, 1.80 | 7/20, 2.25 |
+| A4-32-ORACLE-LATENT | 11/20, 2.85 | 7/20, 2.10 | 10/20, 2.85 |
+| A4-32-ORACLE-TASK | 11/20, 3.15 | 12/20, 3.25 | 13/20, 3.45 |
+
+| Paired episodes (better / tie / worse) | Final boxes | Success | Scenes, summed final |
+| --- | ---: | ---: | ---: |
+| ORACLE-LATENT vs A4-32 | 26 / 17 / 17 | 21 / 32 / 7 | 13 / 2 / 5 |
+| ORACLE-TASK vs A4-32 | 37 / 18 / 5 | 27 / 28 / 5 | 17 / 3 / 0 |
+| ORACLE-TASK vs ORACLE-LATENT | 26 / 23 / 11 | 18 / 32 / 10 | 15 / 1 / 4 |
+
+Each oracle episode took 1.57–1.60 h of wall time on average (max 2.11 h). The two
+oracle groups used 93.4 and 95.1 oracle compute hours.
+
+### Implication for the next training investment
+
+Both rows of [Reading the result](#reading-the-result) apply.
+
+1. **WM ranking.** This accounts for most of the peak and success gain. Candidates are
+   ranking-aware WM finetuning, with anchor-grouped batches and a listwise loss on
+   trajectory costs, or a WM ensemble. A5's on-policy finetuning lowered h=16 latent
+   MSE but did not lower calibration regret on the actor's candidates (see
+   [A5 results](../a5/RESULTS.md)). That suggests training on the candidate ranking
+   directly, not on prediction error.
+2. **Score.** This accounts for most of the retention gain. Options are a cost that
+   includes the branch end state and drop risk, or a learned progress/retention cost.
+   A new score can be screened against ORACLE-LATENT with this oracle (real latents, no
+   training) before it is combined with the WM. Under the WM, ranking errors may hide
+   its effect: the HOLD variants changed only the final-stage score and did not beat
+   A4-32.
+
+## Run history
 
 ### Run 2 (Slurm `1576623`): preempted, resume failed, superseded
 
@@ -50,10 +154,10 @@ In run 1, completed oracle episodes averaged 1.67 h each (max 2.14 h, mean decis
 17.1 s, p95 30.8 s, 23/25 full length). The estimate for run 2 is therefore about
 13-14 h wall time with 16 workers.
 
-- Unit tests (run 3 source): 60/60 on the GRASP runtime.
+### Tests and smoke
 
-- Unit tests: `tests/test_oracle.py` (10 tests) plus the existing goal-actor,
-  goal-policy and A5 suites, 60/60 passing on the GRASP runtime
+- Unit tests (run 3 source): `tests/test_oracle.py` (10 tests) plus the existing
+  goal-actor, goal-policy and A5 suites, 60/60 passing on the GRASP runtime
   (torch 2.11.0+cu128, mujoco 3.15.0), CPU, single-threaded math.
 - Smoke: Slurm job `1575534`, one L40 on `ll-l40-0`, scene `100038`, sample seed 0,
   100 control steps (20 decisions per group), all three groups. COMPLETED `0:0`
@@ -71,9 +175,10 @@ In run 1, completed oracle episodes averaged 1.67 h each (max 2.14 h, mean decis
     normalized regret 1.25. These are early-approach decisions from one scene,
     not an estimate.
 
-Estimated full cost: the 20-scene x seed-0 screen needs about 40 oracle
-worker-hours (about 3-4 h wall time with 16 workers if they scale on one GPU);
-the matched 20 x 3-seed design needs about 120 (about 8-10 h).
+Pre-run cost estimate: about 120 oracle worker-hours (8-10 h wall time) for the
+matched 20 x 3-seed design. Actual cost in run 3: 188.5 oracle compute hours and
+13:21 wall time with 16 workers on one L40. Oracle episodes ran longer than the
+one-scene smoke suggested.
 
 ## Question
 
@@ -159,6 +264,8 @@ sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40
   --export=ALL,TASK_ROOT=$W,OUT=outputs/planning/v2/oracle-r3 \
   --output=$W/logs/oracle-r3-%j.log scripts/evaluate_oracle.sbatch
 python scripts/report_oracle.py outputs/planning/v2/oracle-r3
+# from the repository copy of the evidence:
+python notes/v2/oracle/analyze_episodes.py notes/v2/oracle/evidence/oracle-r3-evidence-180.tar.gz
 ```
 
 Avoid the shared `batch` partition for the full oracle run: it is preemptible, and each

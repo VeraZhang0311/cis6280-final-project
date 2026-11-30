@@ -1,6 +1,6 @@
 {
   "schema": "v2-a4-32-oracle-launch-v3",
-  "status": "run 3 queued on liu-compute (run 1 failed on an oracle bug; run 2 was preempted and failed to resume)",
+  "status": "completed: run 3 finished 180/180 episodes (run 1 failed on an oracle bug; run 2 was preempted and failed to resume)",
   "branch": "tianzi/v2.0-integration",
   "base_commit": "0622642ee081c2c128b4f6e30e91c93faac5c1b6",
   "workspace": "/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01",
@@ -14,6 +14,17 @@
     "id": "1576984",
     "submitted_utc": "2026-11-29T03:55:14Z",
     "state_at_submission": "PENDING (Resources); Slurm's conservative start estimate 2026-11-30T00:12:55 cluster local time",
+    "state": "COMPLETED",
+    "exit": "0:0",
+    "start_cluster_local": "2026-11-29T18:48:24",
+    "end_cluster_local": "2026-11-30T08:09:21",
+    "elapsed": "13:20:57",
+    "node": "ll-l40-0.grasp.maas",
+    "restarts": 0,
+    "episodes": "180/180 (A4-32, A4-32-ORACLE-LATENT, A4-32-ORACLE-TASK: 60 each)",
+    "oracle_compute_hours": {"A4-32-ORACLE-LATENT": 93.44, "A4-32-ORACLE-TASK": 95.08},
+    "results": "notes/v2/oracle/RESULTS.md (scripts/report_oracle.py), interpretation in notes/v2/oracle/README.md",
+    "evidence": "notes/v2/oracle/evidence (summary.json, run.json, attempts.jsonl, oracle-r3-evidence-180.tar.gz sha256 3acee8bfbb707f4026171ee0049a824c14065713ac33fb6726b9b3fba0164a62)",
     "account": "liu-account",
     "partition": "liu-compute",
     "qos": "ll-med",
@@ -86,5 +97,5 @@
       "assignment/training/planning/variants.py": "2d59293828a503ffe5cf36b66a9a27d9a27eec0b9beea44ce3f6181056142d66"
     }
   },
-  "note": "No task results are claimed until run 3 completes and RESULTS.md is generated with scripts/report_oracle.py outputs/planning/v2/oracle-r3."
+  "note": "Results come only from run 3: RESULTS.md was generated with scripts/report_oracle.py outputs/planning/v2/oracle-r3 after the job completed."
 }

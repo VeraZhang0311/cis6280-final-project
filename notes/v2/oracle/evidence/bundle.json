@@ -1,0 +1,8 @@
+{
+  "sha256": "3acee8bfbb707f4026171ee0049a824c14065713ac33fb6726b9b3fba0164a62",
+  "bytes": 598819,
+  "cluster_path": "/mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01/oracle-r3-evidence-180.tar.gz",
+  "contents": "outputs/planning/v2/oracle-r3: run.json, attempts.jsonl, summary.json, RESULTS.md and the 180 episode.json records (per-episode oracle totals); logs/oracle-r3-1576984.log. Videos, steps.jsonl (per-decision traces, 257 MB) and counts.jsonl remain on GRASP.",
+  "repository_path": "notes/v2/oracle/evidence/oracle-r3-evidence-180.tar.gz",
+  "slurm_job": "1576984"
+}
