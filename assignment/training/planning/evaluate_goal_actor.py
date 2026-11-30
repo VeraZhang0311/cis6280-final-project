@@ -12,7 +12,9 @@ import time
 import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
-from assignment.training.planning.variants import CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS
+from assignment.training.planning.variants import (
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS,
+)
 
 _agents = {}
 
@@ -82,6 +84,7 @@ def completed_episode(job):
     if any(result.get(key) != value for key, value in expected.items()):
         raise ValueError(f'Cached episode identity differs: {folder}')
     required = ['steps.jsonl', 'counts.jsonl']+(['video.mp4'] if job['video'] else [])
+    required += ['branches.npz'] if job['mode'] == BRANCH_LOG_MODE else []
     if (not 0 < result['steps'] <= job['horizon']
             or result.get('video') != ('video.mp4' if job['video'] else None)
             or any(not (folder/name).is_file() or (folder/name).stat().st_size == 0 for name in required)):
@@ -132,7 +135,7 @@ def run_episode(job):
     try:
         env.reset(('init', job['scene']))
         env.env.resolution = 128
-        if job['mode'] in ORACLE_MODES:
+        if job['mode'] in BRANCH_MODES:
             from assignment.training.planning.oracle import BranchOracle
             agent.attach_oracle(BranchOracle(env, job['horizon']))
         count = peak = env.start_count
@@ -195,15 +198,20 @@ def run_episode(job):
                                         if agent.device.type == 'cuda' else None),
                                    cuda_visible_devices=os.environ.get('CUDA_VISIBLE_DEVICES'),
                                    egl_device=os.environ.get('MUJOCO_EGL_DEVICE_ID')))
-        if job['mode'] in ORACLE_MODES:
+        if job['mode'] in BRANCH_MODES:
             from assignment.training.planning.oracle import episode_summary
             result['oracle'] = episode_summary(traces)
+        if job['mode'] == BRANCH_LOG_MODE:
+            from assignment.training.planning.oracle import save_branch_records
+            result['branch_log'] = save_branch_records(folder/'branches.npz', agent.branch_records,
+                                                       agent.goals.float().cpu().numpy(),
+                                                       agent.thresholds.float().cpu().numpy())
         if job['video']:
             write_video(folder/'video.mp4', [frame[None] for frame in frames], STRIDE)
         write_json(folder/'episode.json', result)
         return result
     finally:
-        if job['mode'] in ORACLE_MODES:
+        if job['mode'] in BRANCH_MODES:
             agent.attach_oracle(None)
         env.close()
 
@@ -239,6 +247,9 @@ def summarize(episodes, target=4):
     if all('oracle' in row for row in episodes):
         from assignment.training.planning.oracle import pooled_summary
         extra['oracle'] = pooled_summary([row['oracle'] for row in episodes])
+    if all('branch_log' in row for row in episodes):
+        extra['branch_log'] = dict(decisions=sum(row['branch_log']['decisions'] for row in episodes),
+                                   bytes=sum(row['branch_log']['bytes'] for row in episodes))
     return dict(episodes=len(episodes), mean_peak_boxes=float(np.mean([r['peak_boxes'] for r in episodes])),
                 mean_final_boxes=float(np.mean([r['final_boxes'] for r in episodes])),
                 mean_peak_to_final_loss=float(np.mean([r['peak_boxes']-r['final_boxes'] for r in episodes])),
@@ -512,6 +523,11 @@ def main(argv=None):
                                 ORACLE_TASK=('diagnostic: same branches; lexicographic official success inside the '
                                              'branch, then hands-free tower count at branch end, then ORACLE_LATENT '
                                              'cost; earliest tie'),
+                                BRANCH_LOG=('data collection, not a planner: execute the unchanged A4-32 pick; at '
+                                            'decisions with index % 3 == 0 or a real tower count >= 3, also run the '
+                                            'ORACLE branches for the same 32 candidates and save per-block real '
+                                            'latents, distances, tower counts, WM predictions and actions to '
+                                            'branches.npz'),
                                 oracle_timing='decision time includes simulator branches; not comparable to A4-32',
                                 tie_break='earliest candidate', decision_timing='CUDA synchronized; excludes reset/render/video',
                                 call_units='encoder batches; policy sample calls / velocity forwards; predictor autoregressive steps'),

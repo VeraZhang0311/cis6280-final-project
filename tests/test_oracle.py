@@ -139,6 +139,23 @@ class BranchTests(unittest.TestCase):
         self.assertTrue(np.isnan(result.latents[2, 2:]).all())
         self.assertEqual(self.encoded, [18])
 
+    def test_branches_record_per_block_counts_for_branch_log(self):
+        raw = np.zeros((3, 16, 5, 25), np.float32)
+        raw[0, 2, :, 0] = .2                          # count 1 -> 2 at the third step of block 3
+        raw[0, 3, :, 2] = 1.                          # touching a box during block 4
+        raw[1, 0, 2, 1] = .75                         # physics error inside the first block
+        raw[2, 0, :, 0] = .2
+        raw[2, 2, 1, 1] = .75                         # error during block 3: no frame, no block counts
+        result = self.oracle.evaluate(raw, self.encode)
+        self.assertEqual(result.block_count[0, :5].tolist(), [1, 1, 2, 2, 2])
+        self.assertEqual(result.block_min_count[0, :5].tolist(), [1, 1, 1, 2, 2])
+        self.assertEqual(result.block_released[0, :5].tolist(), [True, True, True, False, True])
+        self.assertTrue((result.block_count[1] == -1).all() and (result.block_min_count[1] == -1).all())
+        self.assertEqual(result.block_count[2, :3].tolist(), [2, 2, -1])
+        self.assertEqual(result.block_min_count[2, :3].tolist(), [1, 2, -1])
+        self.assertTrue(((result.block_count >= 0) == result.available).all())
+        self.assertEqual(self.oracle.count_now(), 1)
+
     def test_budget_stops_at_episode_horizon_and_success(self):
         self.env.steps = 1795-23
         raw = np.zeros((2, 16, 5, 25), np.float32)
@@ -205,6 +222,61 @@ class BranchTests(unittest.TestCase):
         self.assertEqual(pooled['non_executable_candidates'], 2)
         self.assertAlmostEqual(pooled['oracle_hours'], 4/3600)
         json.dumps(pooled, allow_nan=False)
+
+
+@unittest.skipIf(torch is None, 'torch is not installed')
+class BranchLogTests(unittest.TestCase):
+    def test_schedule_is_every_third_decision_or_three_stacked_boxes(self):
+        from assignment.training.planning.oracle import should_branch
+        self.assertEqual([should_branch(d, 0) for d in range(7)], [True, False, False, True, False, False, True])
+        self.assertTrue(should_branch(1, 3) and should_branch(2, 4))
+        self.assertFalse(should_branch(1, 2))
+
+    def test_record_keeps_wm_pick_and_round_trips_through_npz(self):
+        from assignment.training.planning.oracle import branch_record, episode_summary, save_branch_records
+        n, blocks, dim = 3, 4, 2
+        available = np.ones((n, blocks), bool)
+        available[2, 2:] = False
+        data = outcome(n=n, blocks=blocks,
+                       latents=np.where(available[..., None], np.ones((n, blocks, dim)), np.nan).astype(np.float32),
+                       available=available, end_count=np.array([1, 2, 0]), min_count=np.array([1, 1, 0]),
+                       block_count=np.where(available, 1, -1).astype(np.int8),
+                       block_released=available.copy(), block_min_count=np.where(available, 1, -1).astype(np.int8))
+        distances = torch.tensor([[3., 3., 3., 3.], [2., 2., 2., 2.], [1., 1., float('nan'), float('nan')]])
+        fields, record = branch_record(
+            data, distances, 0, decision=6, active_index=2, goal_threshold=.5, hold_before=0,
+            current=torch.ones(dim), context=[torch.zeros(dim), torch.ones(dim)], past=[torch.ones(125)],
+            context_size=3, actions=torch.zeros(n, blocks, 125), imagined=torch.zeros(n, blocks, dim),
+            wm_distances=torch.ones(n, blocks))
+        self.assertNotIn('selected_candidate', fields)                 # the A4-32 pick stays selected
+        self.assertEqual((fields['wm_selected_candidate'], fields['oracle_task_selected_candidate'],
+                          fields['oracle_latent_selected_candidate']), (0, 1, 2))
+        self.assertEqual((int(record['task_pick']), int(record['latent_pick']), int(record['wm_pick'])), (1, 2, 0))
+        self.assertTrue(np.isnan(record['true_distance'][2, 2:]).all())
+        self.assertEqual(record['context'].shape, (3, dim))
+        self.assertEqual((int(record['context_len']), int(record['past_len'])), (2, 1))
+        np.testing.assert_array_equal(record['past'][1], np.zeros(125))  # padding after the real past action
+        self.assertEqual(record['real'].dtype, np.float16)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'branches.npz'
+            info = save_branch_records(path, [record, record], np.zeros((5, dim)), np.ones(5))
+            self.assertEqual(info['decisions'], 2)
+            with np.load(path) as saved:
+                self.assertEqual(saved['real'].shape, (2, n, blocks, dim))
+                self.assertEqual(saved['goals'].shape, (5, dim))
+                self.assertEqual(saved['decision'].tolist(), [6, 6])
+            self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ['branches.npz'])
+            with self.assertRaises(ValueError):
+                save_branch_records(path, [], np.zeros((5, dim)), np.ones(5))
+        with self.assertRaises(ValueError):
+            branch_record(data, distances, 0, decision=0, active_index=0, goal_threshold=1., hold_before=0,
+                          current=torch.ones(dim), context=[torch.ones(dim)], past=[torch.ones(125)],
+                          context_size=3, actions=torch.zeros(n, blocks, 125), imagined=torch.zeros(n, blocks, dim),
+                          wm_distances=torch.ones(n, blocks))
+        trace = dict(fields, selected_candidate=0, timings_s=dict(oracle=1.))
+        summary = episode_summary([trace, dict(selected_candidate=0, timings_s=dict(oracle=0.))])
+        self.assertEqual(summary['decisions'], 1)                        # unbranched decisions are skipped
+        self.assertEqual(summary['wm_pick_drops'], 0)
 
 
 @unittest.skipIf(torch is None, 'torch is not installed')
@@ -292,6 +364,63 @@ class AgentTests(unittest.TestCase):
         agent.step(self.frame(9))
         self.assertAlmostEqual(agent.last_trace['oracle_realized_block1_error'], 4.)
         np.testing.assert_allclose(agent.executed[-1].numpy(), np.full(125, .05), atol=1e-6)
+
+    def test_branch_log_executes_wm_pick_and_records_scheduled_decisions(self):
+        agent = self.agent('A4-32-BRANCH-LOG')
+        with self.assertRaisesRegex(RuntimeError, 'attach_oracle'):
+            agent.step(self.frame(0))
+        state = dict(count=0, evaluated=0)
+
+        class Oracle:
+            task_env = types.SimpleNamespace(hold=2)
+
+            def count_now(self):
+                return state['count']
+
+            def evaluate(self, raw, encode):
+                state['evaluated'] += 1
+                n = len(raw)
+                latents = encode(np.full((n*16, 1, 1, 3), 7, np.uint8)).reshape(n, 16, 2)
+                end = np.ones(n, np.int32)
+                end[5] = 2
+                blocks = np.ones((n, 16), np.int8)
+                return outcome(n=n, blocks=16, latents=latents, end_count=end, min_count=end.copy(),
+                               block_count=blocks, block_released=np.ones((n, 16), bool),
+                               block_min_count=blocks.copy())
+        agent = self.agent('A4-32-BRANCH-LOG')
+        agent.attach_oracle(Oracle())
+        block = agent.step(self.frame(0))                 # decision 0: scheduled
+        np.testing.assert_allclose(block, np.zeros((5, 25)), atol=1e-6)   # the WM pick (candidate 0) runs
+        trace = agent.last_trace
+        self.assertTrue(trace['branch_logged'])
+        self.assertEqual((trace['selected_candidate'], trace['wm_selected_candidate'],
+                          trace['oracle_task_selected_candidate']), (0, 0, 5))
+        self.assertEqual(trace['selection_rule'], 'active_min')
+        self.assertEqual(trace['calls']['oracle_branches'], 32)
+        record = agent.branch_records[0]
+        self.assertEqual(record['real'].shape, (32, 16, 2))
+        self.assertEqual(record['imagined'].shape, (32, 16, 2))
+        self.assertEqual(record['actions'].shape, (32, 16, 125))
+        self.assertEqual((record['context'].shape, int(record['context_len']), int(record['past_len'])), ((3, 2), 1, 0))
+        self.assertEqual(int(record['hold_before']), 2)
+        # WM: candidate 0 predicts [30, 50] against the goal [30, 0]; the others [50, 50].
+        np.testing.assert_allclose(record['wm_distance'][:2], [[2500.]*16, [2900.]*16], rtol=1e-3)
+        json.dumps(trace, allow_nan=False)
+        state['count'] = 2
+        agent.step(self.frame(9))                         # decision 1, two boxes: not scheduled
+        trace = agent.last_trace
+        self.assertFalse(trace['branch_logged'])
+        self.assertNotIn('oracle_task_selected_candidate', trace)
+        self.assertAlmostEqual(trace['oracle_realized_block1_error'], 4.)   # restore check on the WM pick
+        self.assertEqual(trace['calls']['oracle_branches'], 0)
+        state['count'] = 3
+        agent.step(self.frame(9))                         # decision 2, three boxes: always scheduled
+        self.assertTrue(agent.last_trace['branch_logged'])
+        self.assertEqual(state['evaluated'], 2)
+        self.assertEqual([int(r['decision']) for r in agent.branch_records], [0, 2])
+        self.assertEqual((int(agent.branch_records[1]['context_len']), int(agent.branch_records[1]['past_len'])), (3, 2))
+        agent.reset(np.stack([self.frame(30)]), self.frame(0), seed=1)
+        self.assertEqual(agent.branch_records, [])
 
     def test_latent_oracle_and_attach_guard(self):
         agent = self.agent('A4-32')

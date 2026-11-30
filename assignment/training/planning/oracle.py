@@ -31,6 +31,10 @@ from assignment.training.planning.variants import ORACLE_MODES
 ORACLE_LATENT, ORACLE_TASK = ORACLE_MODES
 RULES = {ORACLE_LATENT: 'oracle_true_latent_min', ORACLE_TASK: 'oracle_task_lexicographic'}
 REGRET_EPS = 1e-8
+# BRANCH-LOG schedule: every third decision, plus every decision once three boxes are stacked
+# (the retention phase the score screen is about).
+BRANCH_EVERY = 3
+BRANCH_ALWAYS_FROM_COUNT = 3
 
 
 @dataclass
@@ -46,6 +50,9 @@ class BranchOutcome:
     errors: list                 # [N] physics error message or None
     count_before: int            # tower count at the decision state
     budget_steps: int            # control steps every branch may use
+    block_count: np.ndarray = None      # [N, B] int8 tower count at each reached block's last step, -1 if unreached
+    block_released: np.ndarray = None   # [N, B] bool hands free at that step
+    block_min_count: np.ndarray = None  # [N, B] int8 lowest tower count during the block, -1 if unreached
 
 
 class BranchOracle:
@@ -59,6 +66,9 @@ class BranchOracle:
         env = self.task_env
         count = int(tower(row, env.goal, env.half)[0].sum())
         return count, bool(np.asarray(row['object_hand_contacts']).sum() == 0)
+
+    def count_now(self):
+        return self.progress(self.task_env.env.history[-1])[0]
 
     def budget(self, blocks):
         env, sim = self.task_env, self.task_env.env
@@ -87,6 +97,8 @@ class BranchOracle:
         success, success_step = np.zeros(n, bool), np.full(n, -1, np.int32)
         end_count, min_count = np.full(n, count_before, np.int32), np.full(n, count_before, np.int32)
         errors, frames, owners = [None]*n, [], []
+        block_count, block_min = np.full((n, blocks), -1, np.int8), np.full((n, blocks), -1, np.int8)
+        block_released = np.zeros((n, blocks), bool)
         saved = snapshot(sim)
         try:
             for candidate in range(n):
@@ -102,13 +114,17 @@ class BranchOracle:
                     executed[candidate] = k+1
                     count, released = self.progress(sim.history[-1])
                     min_count[candidate] = min(min_count[candidate], count)
+                    block = k//STRIDE
+                    low = block_min[candidate, block]
+                    block_min[candidate, block] = count if low < 0 else min(low, count)
                     # Same consecutive-step rule as StackTaskEnv.step, continued from the real counter.
                     hold = hold+1 if count >= target and released else 0
                     reached = hold >= env.task.success_hold_steps
                     stopped = sim.status != 'running'
                     if reached or stopped or (k+1) % STRIDE == 0 or k+1 == len(actions):
                         frames.append(np.concatenate(list(sim.render()), axis=1))
-                        owners.append((candidate, k//STRIDE))
+                        owners.append((candidate, block))
+                        block_count[candidate, block], block_released[candidate, block] = count, released
                     if reached:
                         success[candidate], success_step[candidate] = True, k+1
                         break
@@ -132,8 +148,10 @@ class BranchOracle:
         # real episode would terminate at the same step.
         failed_early = np.array([error is not None for error in errors]) & (executed < first_block)
         executable = available.any(-1) & ~failed_early
+        # A block cut short by a physics error has no frame: report its counts as unreached too.
+        block_min[~available] = -1
         return BranchOutcome(latents, available, executed, executable, success, success_step, end_count,
-                             min_count, errors, int(count_before), budget)
+                             min_count, errors, int(count_before), budget, block_count, block_released, block_min)
 
 
 @dataclass
@@ -204,8 +222,8 @@ def episode_summary(traces):
     out = {key: 0 for key in SUM_KEYS}
     out.update(realized_error_max=None, oracle_seconds=0.)
     for trace in traces:
-        executable = trace['candidate_executable']
-        if not any(executable):
+        executable = trace.get('candidate_executable')
+        if executable is None or not any(executable):   # BRANCH-LOG decisions without branches
             continue
         wm, latent, task = (trace['wm_selected_candidate'], trace['oracle_latent_selected_candidate'],
                             trace['oracle_task_selected_candidate'])
@@ -260,3 +278,72 @@ def pooled_summary(rows):
                 mean_realized_block1_error=rate('realized_error_sum', total['realized_checks']),
                 max_realized_block1_error=max(maxima) if maxima else None,
                 oracle_hours=sum(row['oracle_seconds'] for row in rows)/3600)
+
+
+def should_branch(decision, count_before):
+    """BRANCH-LOG schedule; a deterministic function of the decision index and real tower count."""
+    return decision % BRANCH_EVERY == 0 or count_before >= BRANCH_ALWAYS_FROM_COUNT
+
+
+def branch_record(outcome, distances, wm_pick, *, decision, active_index, goal_threshold, hold_before, current,
+                  context, past, context_size, actions, imagined, wm_distances):
+    """BRANCH-LOG: JSON trace fields (the A4-32 pick is kept) and the arrays one decision adds to branches.npz.
+
+    distances: true squared distances [N, B] to the active goal (any value where unavailable).
+    actions: normalized candidate actions [N, B, 125]; imagined / wm_distances: the WM rollout and the
+    distances A4-32 ranked. Context and past are padded to the WM context; *_len gives the real size.
+    """
+    import torch
+    selection = select_oracle(ORACLE_TASK, distances, outcome)
+    fields = trace_fields(ORACLE_TASK, selection, outcome, wm_pick)
+    for key in ('selected_candidate', 'selection_rule', 'selection_cost', 'oracle_selected_drops'):
+        fields.pop(key)
+
+    def array(value, dtype):
+        if isinstance(value, torch.Tensor):
+            value = value.detach().float().cpu().numpy()
+        return np.asarray(value).astype(dtype)
+    n, blocks = outcome.available.shape
+    dim = outcome.latents.shape[-1]
+    if (tuple(actions.shape[:2]) != (n, blocks) or tuple(imagined.shape) != (n, blocks, dim)
+            or tuple(wm_distances.shape) != (n, blocks) or not 1 <= len(context) <= context_size
+            or len(past) != len(context)-1):
+        raise ValueError('BRANCH-LOG record shapes disagree')
+    ctx = np.zeros((context_size, dim), np.float32)
+    ctx[:len(context)] = array(torch.stack(list(context)), np.float32)
+    previous = np.zeros((context_size-1, actions.shape[-1]), np.float32)
+    if len(past):
+        previous[:len(past)] = array(torch.stack(list(past)), np.float32)
+    true = np.where(outcome.available, array(distances, np.float32), np.nan).astype(np.float32)
+    record = dict(
+        decision=np.int32(decision), active_index=np.int16(active_index), goal_threshold=np.float32(goal_threshold),
+        hold_before=np.int16(hold_before), count_before=np.int8(outcome.count_before),
+        budget_steps=np.int16(outcome.budget_steps), wm_pick=np.int16(wm_pick),
+        latent_pick=np.int16(selection.latent_pick), task_pick=np.int16(selection.task_pick),
+        executable=outcome.executable.astype(bool), success=outcome.success.astype(bool),
+        success_step=outcome.success_step.astype(np.int16), executed_steps=outcome.executed_steps.astype(np.int16),
+        end_count=outcome.end_count.astype(np.int8), min_count=outcome.min_count.astype(np.int8),
+        error=np.array([error is not None for error in outcome.errors]),
+        available=outcome.available.astype(bool), block_count=outcome.block_count.astype(np.int8),
+        block_released=outcome.block_released.astype(bool), block_min_count=outcome.block_min_count.astype(np.int8),
+        true_distance=true, wm_distance=array(wm_distances, np.float32),
+        real=outcome.latents.astype(np.float16), imagined=array(imagined, np.float16),
+        actions=array(actions, np.float16), current=array(current, np.float32),
+        context=ctx, context_len=np.int8(len(context)), past=previous, past_len=np.int8(len(past)))
+    return fields, record
+
+
+def save_branch_records(path, records, goals, thresholds):
+    """Atomic per-episode branches.npz: one row per branched decision plus the episode's goal latents."""
+    from pathlib import Path
+    path = Path(path)
+    if not records:
+        raise ValueError('BRANCH-LOG episode has no branched decision')
+    arrays = {key: np.stack([row[key] for row in records]) for key in records[0]}
+    arrays['goals'] = np.asarray(goals, np.float32)
+    arrays['thresholds'] = np.asarray(thresholds, np.float32)
+    temporary = path.with_name(path.name+'.tmp')
+    with temporary.open('wb') as stream:
+        np.savez(stream, **arrays)
+    temporary.replace(path)
+    return dict(file=path.name, decisions=len(records), bytes=path.stat().st_size)

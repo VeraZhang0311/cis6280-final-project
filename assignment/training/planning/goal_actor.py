@@ -10,7 +10,9 @@ import torch
 from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
-from assignment.training.planning.variants import CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS
+from assignment.training.planning.variants import (
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS,
+)
 
 SWITCH_TAU = .25
 NEXT_GOAL_WEIGHT = .25
@@ -75,8 +77,9 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
     hold_modes = ('A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A4-32-T1-L4-HOLD')
     if hold_active and original_mode not in hold_modes:
         raise ValueError('hold_active is only valid for a hold mode')
-    if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', *ORACLE_MODES):
+    if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', *BRANCH_MODES):
         # Oracle modes log the unchanged A4-32 WM pick; the oracle choice is applied by the agent.
+        # BRANCH-LOG executes that pick.
         mode = 'A2'
     horizon = PLANNING_HORIZONS.get(mode, HORIZON)
     if mode not in ('A2', 'A3', *TRAJECTORY_SPECS, *PLANNING_HORIZONS):
@@ -252,8 +255,8 @@ class GoalActorAgent:
         self.reset()
 
     def attach_oracle(self, oracle):
-        """Oracle modes only: a BranchOracle bound to this episode's simulator (None detaches)."""
-        if self.mode not in ORACLE_MODES:
+        """Oracle and BRANCH-LOG modes only: a BranchOracle bound to this episode's simulator (None detaches)."""
+        if self.mode not in BRANCH_MODES:
             raise ValueError('Only oracle modes execute simulator branches')
         self.oracle = oracle
 
@@ -299,7 +302,8 @@ class GoalActorAgent:
         self.setup_calls = dict(encoder=int(encoded is not None), policy=0, predictor=0)
         self.total_calls = dict(encoder=0, policy=0, policy_velocity=0, action_encoder=0, wm_rollout=0, predictor=0)
         self._oracle_expected = None
-        if self.mode in ORACLE_MODES:
+        self.branch_records = []
+        if self.mode in BRANCH_MODES:
             self.total_calls.update(oracle_branches=0, oracle_control_steps=0, oracle_frames=0)
         if encoded is not None:
             self.goals = encoded[1:]
@@ -341,6 +345,38 @@ class GoalActorAgent:
                      oracle_frames=int(outcome.available.sum()))
         choice = dict(wm_choice, **trace_fields(self.mode, selection, outcome, wm_pick))
         return selection.best, choice, calls, time.perf_counter()-started
+
+    def _branch_log(self, raw, normalized, active, wm_pick, wm_choice, wm_distances, imagined, encode_batch=64):
+        """BRANCH-LOG: keep the A4-32 pick; at scheduled decisions also branch and record all candidates."""
+        from assignment.training.planning.oracle import branch_record, should_branch
+        if self.oracle is None:
+            raise RuntimeError('BRANCH-LOG requires attach_oracle(BranchOracle(env, horizon)) for every episode')
+        count_before = self.oracle.count_now()
+        if not should_branch(self.decision, count_before):
+            return dict(wm_choice, branch_logged=False), dict(oracle_branches=0), 0.
+
+        def encode(frames):
+            return torch.cat([self._encode(frames[i:i+encode_batch])
+                              for i in range(0, len(frames), encode_batch)]).cpu().numpy()
+        self._sync()
+        started = time.perf_counter()
+        n = len(raw)
+        outcome = self.oracle.evaluate(raw.reshape(n, HORIZON, STRIDE, RAW_ACTION_DIM).cpu().numpy(), encode)
+        latents = torch.from_numpy(outcome.latents).to(self.device)
+        if outcome.available[wm_pick, 0]:
+            self._oracle_expected = latents[wm_pick, 0].clone()
+        fields, record = branch_record(
+            outcome, (latents-active).square().sum(-1), wm_pick, decision=self.decision,
+            active_index=self.index, goal_threshold=float(self.thresholds[self.index]),
+            hold_before=int(self.oracle.task_env.hold), current=self.frames[-1], context=self.frames,
+            past=self.executed[-(len(self.frames)-1):] if len(self.frames) > 1 else [],
+            context_size=self.encoder.cfg.context, actions=normalized, imagined=imagined,
+            wm_distances=wm_distances)
+        self.branch_records.append(record)
+        self._sync()
+        calls = dict(oracle_branches=n, oracle_control_steps=int(outcome.executed_steps.sum()),
+                     oracle_frames=int(outcome.available.sum()))
+        return dict(wm_choice, branch_logged=True, **fields), calls, time.perf_counter()-started
 
     @torch.inference_mode()
     def step(self, frame):
@@ -423,6 +459,10 @@ class GoalActorAgent:
             if self.mode in ORACLE_MODES:
                 selected, choice, oracle_calls, oracle_s = self._oracle_choice(raw, active, selected, choice)
                 calls.update(oracle_calls)
+            elif self.mode == BRANCH_LOG_MODE:
+                choice, oracle_calls, oracle_s = self._branch_log(raw, normalized, active, selected, choice,
+                                                                  distances, imagined)
+                calls.update(oracle_calls)
         block = raw[selected, 0].reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
         if self.encoder.cfg.context > 1:
             self.executed = (self.executed+[normalized[selected, 0].clone()])[-(self.encoder.cfg.context-1):]
@@ -439,7 +479,7 @@ class GoalActorAgent:
             hold_latched=self.hold_latched, hold_entered=hold_entered, hold_exited=hold_exited,
             calls=calls, **choice,
             timings_s=dict(encoder=encoded_at-start, policy=policy_end-policy_start, predictor=predictor_s))
-        if self.mode in ORACLE_MODES:
+        if self.mode in BRANCH_MODES:
             self.last_trace['oracle_realized_block1_error'] = realized
             self.last_trace['timings_s']['oracle'] = oracle_s
         self._sync()

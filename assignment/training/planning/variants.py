@@ -18,6 +18,11 @@ CANDIDATES = {
 # are executed in a restored simulator copy and ranked by real outcomes.
 ORACLE_MODES = ('A4-32-ORACLE-LATENT', 'A4-32-ORACLE-TASK')
 CANDIDATES.update({mode: 32 for mode in ORACLE_MODES})
+# Data collection for offline score screening, not a planner: executes the unchanged A4-32
+# pick and, at a subset of decisions, also branches and logs the same 32 candidates.
+BRANCH_LOG_MODE = 'A4-32-BRANCH-LOG'
+CANDIDATES[BRANCH_LOG_MODE] = 32
+BRANCH_MODES = ORACLE_MODES+(BRANCH_LOG_MODE,)
 MODES = tuple(CANDIDATES)
 TRAJECTORY_SPECS = {
     'A4-16-RUIMING': ('block16', .25),

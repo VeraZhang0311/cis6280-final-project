@@ -1,0 +1,48 @@
+{
+  "schema": "v2-score-screen-launch-v1",
+  "status": "collection running",
+  "branch": "tianzi/v2.0-integration",
+  "base_commit": "8adc1aa",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v2-score-screen-20261130-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree, tree 36ad8db9f11e9367b3e4063cd58d676284f32643; assets/sharpa symlinked to the main checkout as in the oracle workspace; all 33 assignment/training/*.py, the sbatch and the plan verified byte-identical (LF) to this repository before submission",
+  "runtime_python": "/mnt/projects/ll/tianzizh/hoi_data_pipeline_runtime_20261029/bin/python (torch 2.11.0+cu128, mujoco 3.15.0, numpy 2.5.1)",
+  "plan": "notes/v2/score-screen/plan.json",
+  "unit_tests": "64/64 on the GRASP login node (CPU): test_oracle (14, 4 new for BRANCH-LOG), test_goal_actor, test_goal_policy, test_onpolicy_a5; test_score_screen 7/7",
+  "smoke_job": {
+    "id": "1580525",
+    "state": "COMPLETED",
+    "scope": "first fit scene (0), sample seed 0, 100 control steps, groups A4-32 and A4-32-BRANCH-LOG, one worker",
+    "checks": "BRANCH-LOG made the same 20 picks as A4-32 with identical observed goal distances; 7 branched decisions (0, 3, ..., 18); realized first-block error 0.0014-0.0025; WM min over logged distances reproduces every logged pick; true distances agree with the stored float16 latents",
+    "cost": "about 10 s per full branched decision on one worker; 535 KB per branched decision in branches.npz",
+    "note": "the first smoke (1580523) failed before running: the new workspace lacked the assets/sharpa link"
+  },
+  "collection_job": {
+    "id": "1580531",
+    "submitted_utc": "2026-11-30T16:24:21Z",
+    "state_at_submission": "RUNNING on ll-l40-0",
+    "account": "liu-account",
+    "partition": "liu-compute",
+    "qos": "ll-med",
+    "gres": "gpu:l40:1",
+    "cpus": 20,
+    "mem": "64G",
+    "time_limit": "1-00:00:00",
+    "requeue": true,
+    "open_mode": "append",
+    "log": "logs/branch-log-1580531.log",
+    "output": "outputs/planning/v2/branch-log",
+    "episodes": "128 (64 scenes x sample seeds 0/2)",
+    "projected": "about 6-7 h and about 10 GB if roughly 140 decisions per episode are branched (17 s each with 16 workers on one L40, as in the oracle run); up to about 13 h if A4-32 spends long stretches at three or more boxes"
+  },
+  "file_sha256": {
+    "assignment/training/planning/oracle.py": "6e8e12ac70811d6823b48343996122acd3f974af1ef68754a9f8b52aaa548e85",
+    "assignment/training/planning/goal_actor.py": "d7defcb489b01cec37277bbd817acae8df2549a64af47c8e2cbb36fb0db308cb",
+    "assignment/training/planning/evaluate_goal_actor.py": "6ba53b6a9303f34cd3314d8c7c370652f214b95a2dfa476d9e3fb15457348c01",
+    "assignment/training/planning/variants.py": "fb615de9ac217174988b91daf23aa6193f839350c0cd1d4721ef1688a504cea5",
+    "tests/test_oracle.py": "15609553d850734321a535cf1347e4d0adcca7783d01a255a463531e4947af63",
+    "scripts/collect_branch_log.sbatch": "b614d4c6c34860d423fa5eb5cd16ab157d80e0d8608e10f01bd6ff5a2e06230e",
+    "notes/v2/score-screen/plan.json": "ef70870017602ad408701fd863c3895c75192f217696c6dfc807e22fc3ab0595"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as committed",
+  "note": "The screen script (notes/v2/score-screen/screen_scores.py) is analysis only and outside the recorded source snapshot; it may change without affecting the collection. No screen results are claimed until the collection completes."
+}
