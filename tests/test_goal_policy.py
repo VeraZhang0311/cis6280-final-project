@@ -29,7 +29,9 @@ class GoalPolicyTests(unittest.TestCase):
                  ('test', 20, 95, 0.), ('train', 20, 95, .05), ('train', 16, 75, .01)]
         for scene, (split, length, control, sigma) in enumerate(specs):
             episodes.append(dict(episode_id=f'ep{scene}', scene_seed=scene, split=split, start=start,
-                                 length=length, control_steps=control, sigma=sigma))
+                                 length=length, control_steps=control, sigma=sigma,
+                                 outcome='full_stack' if scene in (0, 2) else 'partial_stack',
+                                 placed=4 if scene in (0, 2) else 3))
             start += length
         self.index = dict(frames=start, stride=5, action_dim=125, action_mean=[.1]*25,
                           action_std=[2.]*25, episodes=episodes)
@@ -83,6 +85,18 @@ class GoalPolicyTests(unittest.TestCase):
         two = train.draw_indices(torch.Generator().manual_seed(8), 80)
         for a, b in zip(one, two):
             np.testing.assert_array_equal(a, b)
+
+    def test_success_filter_requires_complete_consistent_episode_outcome(self):
+        from assignment.training.data.cache import episode_matches
+        from assignment.training.training.goal_policy import FutureGoalData
+        train = FutureGoalData(self.cache, self.latents, 'train', episode_filter='full_stack')
+        np.testing.assert_array_equal(train.anchors, [0, 1, 2])
+        self.assertEqual([e['episode_id'] for e in train.episodes], ['ep0'])
+        self.assertTrue(episode_matches(dict(outcome='full_stack', placed=4), 'full_stack'))
+        self.assertFalse(episode_matches(dict(outcome='full_stack', placed=3), 'full_stack'))
+        self.assertFalse(episode_matches(dict(outcome='partial_stack', placed=4), 'full_stack'))
+        with self.assertRaisesRegex(ValueError, 'Unknown episode filter'):
+            episode_matches({}, 'successful-ish')
 
     def test_reject_split_leakage_missing_stop_metadata_and_empty_split(self):
         self.index['episodes'][2]['scene_seed'] = 0

@@ -21,6 +21,7 @@ from assignment.training.training.goal_policy import (
     FutureGoalData, GoalDFPolicy, HORIZON, MAX_SIGMA, MODEL_TYPE, load_goal_policy, save_goal_policy,
 )
 from assignment.training.training.jepa import amp_dtype, autocast
+from assignment.training.training.policy import load_policy
 
 
 def sha256(path):
@@ -171,6 +172,8 @@ def parser():
     init = p.add_mutually_exclusive_group(required=True)
     init.add_argument('--init-policy', type=Path, help='Official unconditioned actor; never overwritten')
     init.add_argument('--init-goal-policy', type=Path, help='Goal actor EMA for a new phase; preserve its adapter')
+    init.add_argument('--random-init-from-policy', type=Path,
+                      help='Use only an official policy architecture; initialize a fresh goal actor for encoder comparisons')
     p.add_argument('--init-training-state', type=Path,
                    help='Continue data/flow RNG from the parent phase; optimizer and LR schedule are reset')
     p.add_argument('--encoder', type=Path, required=True,
@@ -191,6 +194,8 @@ def parser():
     p.add_argument('--val-batch', type=int, default=512)
     p.add_argument('--adapter-hidden', type=int, default=None, help='Defaults to the official Transformer width')
     p.add_argument('--include-tail', action='store_true', help='A4: all valid anchors, K uniform in 1..R, masked tail padding')
+    p.add_argument('--train-episode-filter', choices=['all', 'full_stack'], default='all',
+                   help='Filter training episodes only; validation always remains the common unfiltered split')
     p.add_argument('--expected-init-sha256', help='Require the exact warm-start checkpoint content hash')
     p.add_argument('--expected-prior-steps', type=int, help='Require the parent cumulative optimizer step count')
     p.add_argument('--seed', type=int, default=0)
@@ -213,8 +218,9 @@ def validate_args(args):
         raise ValueError('microbatch cannot exceed effective batch')
     if args.init_training_state and not args.init_goal_policy:
         raise ValueError('--init-training-state requires --init-goal-policy')
-    if args.include_tail and (not args.init_goal_policy or args.init_training_state):
-        raise ValueError('A4 tail coverage requires a goal actor warm start and fresh phase-seeded RNG')
+    if args.include_tail and (args.init_policy or args.init_training_state):
+        raise ValueError('Tail coverage requires a goal-policy warm start or fresh random readout, '
+                         'with fresh phase-seeded RNG')
     if args.resume and not (args.out/'train-state.pt').is_file():
         raise ValueError('--resume requires an existing train-state.pt')
     for path in (args.out, args.log_dir or args.out):
@@ -228,9 +234,10 @@ def run(args):
     if device.type not in ('cpu', 'cuda'):
         raise ValueError('Only cpu and cuda devices are supported')
     torch.manual_seed(args.seed)
-    train = FutureGoalData(args.cache, args.latents, 'train', device, include_tail=args.include_tail)
+    train = FutureGoalData(args.cache, args.latents, 'train', device, include_tail=args.include_tail,
+                           episode_filter=args.train_episode_filter)
     val = FutureGoalData(args.cache, args.latents, 'val', device, include_tail=args.include_tail)
-    init_path = args.init_goal_policy or args.init_policy
+    init_path = args.init_goal_policy or args.init_policy or args.random_init_from_policy
     init_hash = sha256(init_path)
     if args.expected_init_sha256 and init_hash != args.expected_init_sha256:
         raise ValueError('Initialization checkpoint SHA256 differs from the locked parent')
@@ -240,20 +247,26 @@ def run(args):
             raise ValueError('Adapter width must match the goal initialization checkpoint')
         prior_steps = original_info.get('cumulative_step', original_info['step'])
         phase = original_info.get('training_phase', 1)+1
-    else:
+    elif args.init_policy:
         model, original_info = GoalDFPolicy.from_official(init_path, args.adapter_hidden, device)
         prior_steps, phase = 0, 1
+    else:
+        architecture, original_info = load_policy(init_path, device)
+        model = GoalDFPolicy(architecture.cfg, args.adapter_hidden).to(device)
+        prior_steps, phase = 0, 1
+        del architecture
     if args.expected_prior_steps is not None and prior_steps != args.expected_prior_steps:
         raise ValueError('Initialization cumulative steps differ from the locked parent')
     if model.cfg.latent_dim != train.stats['dim'] or model.cfg.action_dim != len(train.a_mean):
         raise ValueError('Official actor and cache dimensions disagree')
-    # A changed normalizer would change the official actor at zero adapter output.
-    for key, values in (('z_mean', train.z_mean), ('z_std', train.z_std),
-                        ('action_mean', train.a_mean), ('action_std', train.a_std)):
-        if key not in original_info or not np.array_equal(np.asarray(original_info[key], np.float32), values):
-            raise ValueError(f'Initialization actor and cache {key} disagree')
+    # A changed normalizer would change a warm-start actor at zero adapter output.
+    if not args.random_init_from_policy:
+        for key, values in (('z_mean', train.z_mean), ('z_std', train.z_std),
+                            ('action_mean', train.a_mean), ('action_std', train.a_std)):
+            if key not in original_info or not np.array_equal(np.asarray(original_info[key], np.float32), values):
+                raise ValueError(f'Initialization actor and cache {key} disagree')
     encoder_hash = sha256(args.encoder)
-    if original_info.get('encoder_sha256', encoder_hash) != encoder_hash:
+    if not args.random_init_from_policy and original_info.get('encoder_sha256', encoder_hash) != encoder_hash:
         raise ValueError('Frozen encoder source differs from the parent actor')
     cached_encoder_hash = train.stats.get('model_sha256')
     if cached_encoder_hash is not None and cached_encoder_hash != encoder_hash:
@@ -267,7 +280,8 @@ def run(args):
         args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
         code=code_identity(), model_type=MODEL_TYPE, interface=model.interface(), config=asdict(model.cfg),
         init_policy=dict(path=str(init_path.resolve()), sha256=init_hash,
-                         model_type=MODEL_TYPE if args.init_goal_policy else 'df-policy-v1',
+                         model_type=(MODEL_TYPE if args.init_goal_policy else
+                                     'random-goal-policy-v2' if args.random_init_from_policy else 'df-policy-v1'),
                          parent_step=original_info.get('step') if args.init_goal_policy else None),
         training_phase=phase, prior_optimizer_steps=prior_steps,
         init_rng_state=(dict(path=str(args.init_training_state.resolve()),
@@ -283,6 +297,7 @@ def run(args):
         z_mean=train.z_mean.tolist(), z_std=train.z_std.tolist(),
         action_mean=train.a_mean.tolist(), action_std=train.a_std.tolist(),
         data=dict(max_sigma=MAX_SIGMA, horizon=HORIZON, context=1, include_tail=args.include_tail,
+                  train_episode_filter=args.train_episode_filter, validation_episode_filter='all',
                   anchor_filter=('all pre-stop blocks with a future observed state' if args.include_tail
                                  else '16 full pre-stop action blocks and observed frame t+16'),
                   anchor_distribution='uniform over all eligible anchors, no tail oversampling',
@@ -305,7 +320,9 @@ def run(args):
                           schedule='min(1,(s+1)/warmup)*0.5*(1+cos(pi*min(1,s/steps)))',
                           warmup=args.warmup, gradient_clip_norm=1., ema=args.ema,
                           ema_schedule='min(ema,(1+step)/(10+step))',
-                          initialization='new AdamW and LR schedule; EMA starts from the initialization actor',
+                          initialization=('fresh seeded GoalDFPolicy using only the reference architecture'
+                                          if args.random_init_from_policy else
+                                          'new AdamW and LR schedule; EMA starts from the initialization actor'),
                           trainable='actor backbone and goal_adapter only; no encoder or WM instantiated'),
         rng=dict(seed=args.seed, data_generator='cpu', flow_generator=str(device),
                  initialization='parent_phase_end' if args.init_training_state else 'manual_seed',

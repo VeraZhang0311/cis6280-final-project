@@ -6,6 +6,7 @@ Example (2 GPUs):
 """
 import argparse
 from dataclasses import asdict
+import hashlib
 import json
 import math
 import os
@@ -17,15 +18,24 @@ import torch
 import torch.distributed as dist
 
 from assignment.training.training.jepa import (
-    JEPAConfig, StackJEPA, WindowStream, Windows, amp_dtype, autocast, save_model,
+    JEPAConfig, StackJEPA, WindowStream, Windows, amp_dtype, autocast, load_model, save_model,
 )
 
 HORIZONS = (1, 2, 4, 8, 16)
 PROPRIO_GROUPS = dict(qpos=slice(0, 25), qvel=slice(25, 50), target=slice(50, 75))
 
 
+def sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def eval_windows(cache, length, count, proprio=False, seed=0):
-    windows = Windows(cache, 'val', length, proprio)
+    # A common unfiltered validation distribution keeps encoder comparisons fair.
+    windows = Windows(cache, 'val', length, proprio, 'all')
     return windows.sample(np.random.default_rng(seed), count)
 
 
@@ -97,6 +107,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cache', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--init-model', type=Path,
+                   help='Continue from a typed JEPA checkpoint; optimizer and schedule restart')
+    p.add_argument('--train-episode-filter', choices=['all', 'full_stack'], default='all')
     p.add_argument('--method', choices=['lewm', 'smwm'], required=True)
     p.add_argument('--context', type=int, default=3)
     p.add_argument('--lam', type=float, default=None, help='Default: 0.09 (lewm SIGReg), 1.0 (smwm inverse)')
@@ -140,7 +153,14 @@ def main():
     cfg = JEPAConfig(method=args.method, context=args.context, image=tuple(index['frame_shape'][:2]),
                      patch=args.patch, action_dim=index['action_dim'], lam=lam, sigreg_group=args.sigreg_group,
                      proprio_dim=index['proprio_dim'] if args.proprio else 0)
-    model = StackJEPA(cfg).to(device)
+    if args.init_model:
+        model, parent_info = load_model(args.init_model, device)
+        if model.cfg != cfg:
+            raise ValueError('--init-model architecture differs from requested JEPA configuration')
+        init_sha256 = sha256(args.init_model)
+    else:
+        model, parent_info, init_sha256 = StackJEPA(cfg).to(device), None, None
+    model.train()
     params = sum(p.numel() for p in model.parameters())
     net = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local]) if distributed else model
     step_fn = torch.compile(net) if args.compile else net
@@ -150,7 +170,8 @@ def main():
     opt = torch.optim.AdamW(groups, lr=args.lr, weight_decay=args.weight_decay)
     schedule = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s+1)/args.warmup)*0.5*(
         1+math.cos(math.pi*min(1., s/args.steps))))
-    stream = WindowStream(args.cache, 'train', args.context+1, args.batch//world, [args.seed, rank], args.proprio)
+    stream = WindowStream(args.cache, 'train', args.context+1, args.batch//world,
+                          [args.seed, rank], args.proprio, args.train_episode_filter)
     loader = iter(torch.utils.data.DataLoader(stream, batch_size=None, num_workers=args.workers, pin_memory=True,
                                               prefetch_factor=4 if args.workers else None,
                                               persistent_workers=args.workers > 0))
@@ -159,7 +180,12 @@ def main():
         args.out.mkdir(parents=True, exist_ok=True)
         info = dict(args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
                     config=asdict(cfg), params=params, world=world, cache_frames=index['frames'],
-                    train_windows=len(Windows(args.cache, 'train', args.context+1)))
+                    train_episode_filter=args.train_episode_filter,
+                    validation_episode_filter='all',
+                    train_windows=len(Windows(args.cache, 'train', args.context+1, args.proprio,
+                                              args.train_episode_filter)),
+                    initialization=(dict(path=str(args.init_model.resolve()), sha256=init_sha256,
+                                         parent_info=parent_info) if args.init_model else None))
         (args.out/'run.json').write_text(json.dumps(info, indent=1))
         print(json.dumps(info), flush=True)
         val = eval_windows(args.cache, args.eval_context+args.eval_horizon, args.eval_windows, args.proprio)
@@ -195,7 +221,10 @@ def main():
         if rank == 0 and (step % args.save_every == 0 or step == args.steps):
             meta = dict(step=step, cache=str(args.cache), action_mean=index['action_mean'],
                         action_std=index['action_std'], proprio_mean=index.get('proprio_mean'),
-                        proprio_std=index.get('proprio_std'))
+                        proprio_std=index.get('proprio_std'),
+                        train_episode_filter=args.train_episode_filter,
+                        initialization=(dict(path=str(args.init_model), sha256=init_sha256)
+                                        if args.init_model else None))
             save_model(args.out/f'step-{step:06d}.pt', model, meta)
             save_model(args.out/'model.pt', model, meta)
     if distributed:

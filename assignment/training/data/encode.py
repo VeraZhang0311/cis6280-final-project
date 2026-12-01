@@ -6,12 +6,21 @@ One process per GPU encodes a contiguous shard (pass --gpus 0,1,... for multi-GP
 """
 import argparse
 from dataclasses import asdict
+import hashlib
 import json
 import multiprocessing as mp
 import os
 from pathlib import Path
 
 import numpy as np
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def shard(args, rank, gpus):
@@ -64,7 +73,8 @@ def main():
     if not np.isfinite(sample).all():
         raise SystemExit('non-finite latents')
     (args.out/'latents.json').write_text(json.dumps(dict(
-        model=str(args.model), model_config=asdict(model.cfg), cache=str(args.cache), frames=index['frames'],
+        model=str(args.model), model_sha256=sha256(args.model), model_config=asdict(model.cfg),
+        cache=str(args.cache), frames=index['frames'],
         dim=model.cfg.dim, mean=sample.mean(0).tolist(), std=sample.std(0).tolist()), indent=1))
     print(json.dumps(dict(stage='done', frames=index['frames'])), flush=True)
 

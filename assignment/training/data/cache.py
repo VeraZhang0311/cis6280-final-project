@@ -16,6 +16,19 @@ PROPRIO_DIM = 75
 PROPRIO_CLIP = 10.
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
+EPISODE_FILTERS = ('all', 'full_stack')
+
+
+def episode_matches(record, episode_filter='all'):
+    """Return whether one cache episode belongs to a locked experiment cohort.
+
+    ``full_stack`` intentionally requires both independent cache fields.  This
+    prevents a partial/corrupt record from entering the success-only cohort.
+    """
+    if episode_filter not in EPISODE_FILTERS:
+        raise ValueError(f'Unknown episode filter: {episode_filter}')
+    return (episode_filter == 'all'
+            or (record.get('outcome') == 'full_stack' and record.get('placed') == 4))
 
 
 # ----------------------------------------------------------------------------- cache

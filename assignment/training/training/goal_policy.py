@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
+from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE, episode_matches
 from assignment.training.training.policy import (
     DFPolicy, PolicyConfig, flow_matching_loss, load_policy, sample_flow,
 )
@@ -114,7 +114,8 @@ class FutureGoalData:
     Legacy cache statistics are produced from train frames by data/encode.py.
     """
 
-    def __init__(self, cache, latents, split, device='cpu', include_tail=False):
+    def __init__(self, cache, latents, split, device='cpu', include_tail=False,
+                 episode_filter='all'):
         if split not in ('train', 'val'):
             raise ValueError('Only the existing train and val splits may be used')
         cache, latents = Path(cache), Path(latents)
@@ -154,7 +155,8 @@ class FutureGoalData:
             n = min(e['control_steps']//STRIDE, length-1)
             full = max(0, n-HORIZON+1)
             count = n if include_tail else full
-            if e['split'] == split and sigma <= MAX_SIGMA and count:
+            if (e['split'] == split and sigma <= MAX_SIGMA and count
+                    and episode_matches(e, episode_filter)):
                 anchors.append(np.arange(start, start+count, dtype=np.int64))
                 remaining.append(np.minimum(HORIZON, n-np.arange(count)))
                 selected.append(dict(episode_id=e['episode_id'], scene_seed=scene, start=start,
@@ -163,7 +165,7 @@ class FutureGoalData:
             raise ValueError('Episode frame ranges disagree with cache total')
         if not anchors:
             rule = 'valid pre-stop' if include_tail else 'full-16-block'
-            raise ValueError(f'No {rule} low-noise anchors in {split} split')
+            raise ValueError(f'No {rule} low-noise {episode_filter} anchors in {split} split')
         self.anchors = np.concatenate(anchors)
         self.remaining = np.concatenate(remaining)
         self.r_counts = np.bincount(self.remaining, minlength=HORIZON+1)[1:]

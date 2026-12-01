@@ -7,7 +7,8 @@ from torch import nn
 import torch.nn.functional as F
 
 from assignment.training.data.cache import (
-    ACTION_DIM, IMAGENET_MEAN, IMAGENET_STD, PROPRIO_CLIP, STRIDE, _proprio_array, load_cache,
+    ACTION_DIM, IMAGENET_MEAN, IMAGENET_STD, PROPRIO_CLIP, STRIDE, _proprio_array,
+    episode_matches, load_cache,
 )
 
 
@@ -31,16 +32,18 @@ class Windows:
     (contact transients reach >200 sigma in joint velocities).
     """
 
-    def __init__(self, path, split, length, proprio=False):
+    def __init__(self, path, split, length, proprio=False, episode_filter='all'):
         self.path, self.split, self.length = str(path), split, length
+        self.episode_filter = episode_filter
         index, self.frames, self.actions = load_cache(path)
         self.proprio = _proprio_array(path, index['frames'], 'r') if proprio else None
         if proprio:
             self.p_mean = np.asarray(index['proprio_mean'], np.float32)
             self.p_std = np.asarray(index['proprio_std'], np.float32)
-        eps = [e for e in index['episodes'] if e['split'] == split and e['length'] >= length]
+        eps = [e for e in index['episodes'] if (e['split'] == split and e['length'] >= length
+                                                and episode_matches(e, episode_filter))]
         if not eps:
-            raise ValueError(f'no {split} episodes with at least {length} frames in {path}')
+            raise ValueError(f'no {split} {episode_filter} episodes with at least {length} frames in {path}')
         self.starts = np.array([e['start'] for e in eps])
         self.counts = np.array([e['length']-length+1 for e in eps])
         self.cum = np.cumsum(self.counts)
@@ -66,9 +69,10 @@ class Windows:
 class WindowStream(torch.utils.data.IterableDataset):
     """Endless batches for a DataLoader; each worker draws from its own seeded stream."""
 
-    def __init__(self, path, split, length, batch, seed, proprio=False):
+    def __init__(self, path, split, length, batch, seed, proprio=False, episode_filter='all'):
         super().__init__()
-        self.args, self.batch, self.seed = (path, split, length, proprio), batch, seed
+        self.args = (path, split, length, proprio, episode_filter)
+        self.batch, self.seed = batch, seed
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
