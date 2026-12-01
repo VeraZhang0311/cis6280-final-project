@@ -58,6 +58,34 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(select_candidate(distances, 'A4-32-RISK1', .5, drop_risk=risk).best, 0)   # earliest tie
         self.assertNotIn('candidate_drop_risk', a4.trace())
 
+    def test_final_gate_keeps_the_a4_32_pick_until_it_opens(self):
+        from assignment.training.planning.goal_actor import select_candidate
+        distances = torch.tensor([[4., 2., 3.], [5., 3., 4.], [9., 8., 7.]]).repeat(1, 6)[:, :16]
+        risk = torch.tensor([.5, 0., 0.])
+        a4 = select_candidate(distances, 'A4-32', .25)
+        closed = select_candidate(distances, 'A4-32-FRISK4', .25, drop_risk=risk, risk_active=False)
+        self.assertEqual(closed.best, a4.best)
+        np.testing.assert_array_equal(closed.cost.numpy(), a4.cost.numpy())
+        trace = closed.trace()
+        self.assertEqual((trace['selection_rule'], trace['risk_active'], trace['min_candidate']),
+                         ('active_min_risk_gate_closed', False, 0))
+        self.assertEqual(trace['candidate_drop_risk'], [.5, 0., 0.])
+        opened = select_candidate(distances, 'A4-32-FRISK4', .25, drop_risk=risk)
+        self.assertEqual((opened.best, opened.trace()['risk_active']), (1, True))
+        np.testing.assert_allclose(opened.cost.numpy(), [4., 3., 7.])
+        with self.assertRaises(ValueError):
+            select_candidate(distances, 'A4-32-RISK4', .25, drop_risk=risk, risk_active=False)
+        with self.assertRaises(ValueError):
+            select_candidate(distances, 'A4-32', .25, risk_active=False)
+
+    def test_risk_mode_table(self):
+        from assignment.training.planning.variants import (
+            CANDIDATES, FINAL_GATED_RISK, MODES, RISK_PROBE_SLOT, RISK_WEIGHTS)
+        self.assertEqual(FINAL_GATED_RISK, {'A4-32-FRISK4', 'A4-32-FRISK16', 'A4-32-FRISK4-V2'})
+        self.assertEqual({m for m, s in RISK_PROBE_SLOT.items() if s == 'v2'}, {'A4-32-RISK16-V2', 'A4-32-FRISK4-V2'})
+        self.assertEqual((RISK_WEIGHTS['A4-32-FRISK4-V2'], RISK_WEIGHTS['A4-32-RISK16-V2']), (4., 16.))
+        self.assertTrue(all(mode in MODES and CANDIDATES[mode] == 32 for mode in RISK_WEIGHTS))
+
     def test_risk_is_required_by_and_only_valid_for_risk_modes(self):
         from assignment.training.planning.goal_actor import select_candidate
         distances = torch.ones(3, 16)
@@ -77,6 +105,9 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(pairs['A4-32-RISK4_minus_A4-32']['metrics']['final_boxes']['difference'], 2.)
         self.assertEqual(pairs['A4-32-RISK4_minus_A4-32-RISK1']['metrics']['final_boxes']['difference'], 1.)
         self.assertNotIn('A4-32-RISK16_minus_A4-32', pairs)
+        gated = paired_comparisons({'A4-32': rows(1), 'A4-32-FRISK4': rows(2), 'A4-32-FRISK4-V2': rows(4)})
+        self.assertEqual(gated['A4-32-FRISK4-V2_minus_A4-32-FRISK4']['metrics']['final_boxes']['difference'], 2.)
+        self.assertEqual(gated['A4-32-FRISK4_minus_A4-32']['metrics']['final_boxes']['difference'], 1.)
 
 
 @unittest.skipIf(torch is None, 'torch is not installed')
@@ -105,6 +136,18 @@ class ProbeTests(unittest.TestCase):
         risk = probe(full, torch.from_numpy(goal), torch.from_numpy(current))
         np.testing.assert_allclose(risk.numpy(), expected, rtol=1e-5, atol=1e-6)
         self.assertGreater(float(expected.max()-expected.min()), .05)     # the comparison is not trivial
+        self.assertEqual(probe.logit_shift, 0.)                            # v1-style checkpoint: no shift
+        # A calibrated probe carries its logit shift into the checkpoint and the planner applies it.
+        calibrated = ss.probe_predictor(predict.model, predict.mean, predict.std, predict.hidden, 2.)
+        expected_cal = ss.candidate_risk(row, calibrated, 'imagined')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'probe-cal.pt'
+            ss.save_probe(path, calibrated, {})
+            probe_cal, _ = load_probe(path)
+        self.assertEqual(probe_cal.logit_shift, 2.)
+        risk_cal = probe_cal(full, torch.from_numpy(goal), torch.from_numpy(current))
+        np.testing.assert_allclose(risk_cal.numpy(), expected_cal, rtol=1e-5, atol=1e-6)
+        self.assertTrue((expected_cal < expected).all())
 
     def test_probe_rejects_wrong_shapes_and_formats(self):
         from assignment.training.planning.drop_risk import load_probe
@@ -130,6 +173,8 @@ class AgentTests(unittest.TestCase):
         self.wm_path.write_bytes(b'mocked weights')
         self.probe_path = Path(self.temp.name)/'probe.pt'
         toy_probe(self.probe_path)
+        self.probe_v2_path = Path(self.temp.name)/'probe-v2.pt'
+        toy_probe(self.probe_v2_path)
 
         class Policy(torch.nn.Module):
             def __init__(self):
@@ -168,12 +213,26 @@ class AgentTests(unittest.TestCase):
     def frame(value):
         return np.full((1, 1, 3), value, np.uint8)
 
-    def agent(self, mode, probe=True):
+    def agent(self, mode, probe=True, goals=(30, 60)):
         from assignment.training.planning.goal_actor import GoalActorAgent
         agent = GoalActorAgent('goal.pt', 'cpu', mode=mode, world_model=self.wm_path, a4_cumulative_step=120000,
                                risk_probe=self.probe_path if probe else None)
-        agent.reset(np.stack([self.frame(30), self.frame(60)]), self.frame(0), seed=4)
+        agent.reset(np.stack([self.frame(g) for g in goals]), self.frame(0), seed=4)
         return agent
+
+    def test_final_gate_opens_only_under_the_final_goal(self):
+        # Two goals: the first is active and the observation is far from it, so the gate stays closed.
+        before = self.agent('A4-32-FRISK4')
+        np.testing.assert_allclose(before.step(self.frame(0)), np.zeros((5, 25)), atol=1e-6)    # A4-32's pick
+        trace = before.last_trace
+        self.assertEqual((trace['active_index'], trace['risk_active'], trace['selected_candidate']), (0, False, 0))
+        self.assertEqual(trace['selection_rule'], 'active_min_risk_gate_closed')
+        self.assertGreater(trace['candidate_drop_risk'][0], .99)                                 # logged anyway
+        self.assertEqual(trace['calls']['risk_probe'], 1)
+        # One goal: it is the final goal from the start, so the risk term counts.
+        final = self.agent('A4-32-FRISK4', goals=(30,))
+        np.testing.assert_allclose(final.step(self.frame(0)), np.full((5, 25), .01), atol=1e-6)
+        self.assertEqual((final.last_trace['risk_active'], final.last_trace['selected_candidate']), (True, 1))
 
     def test_risk_mode_avoids_the_flagged_candidate_and_logs_it(self):
         a4 = self.agent('A4-32', probe=False)
@@ -197,10 +256,13 @@ class AgentTests(unittest.TestCase):
         folder = Path(self.temp.name)
         args = types.SimpleNamespace(policy=folder/'goal.pt', world_model=self.wm_path, a4_cumulative_step=120000,
                                      wm_selection=None, wm_evaluation_receipt=None, risk_probe=self.probe_path,
+                                     risk_probe_v2=self.probe_v2_path,
                                      goals=folder/'goals.npz', device='cpu', horizon=100, videos=1, resume=False,
                                      sample_seeds=[0, 2], out=folder/'out')
         self.addCleanup(ev._agents.clear)
-        for mode, probe in (('A4-32', None), ('A4-32-RISK4', str(self.probe_path.resolve()))):
+        v1, v2 = str(self.probe_path.resolve()), str(self.probe_v2_path.resolve())
+        for mode, probe in (('A4-32', None), ('A4-32-RISK4', v1), ('A4-32-FRISK16', v1),
+                            ('A4-32-RISK16-V2', v2), ('A4-32-FRISK4-V2', v2)):
             jobs = ev.episode_jobs(args, mode, [7, 8])
             self.assertEqual([(j['sample_seed'], j['scene'], j['video']) for j in jobs],
                              [(0, 7, True), (0, 8, False), (2, 7, True), (2, 8, False)])

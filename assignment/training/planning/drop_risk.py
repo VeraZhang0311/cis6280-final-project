@@ -8,7 +8,13 @@ the count at the decision). The planner applies it to the WM-imagined latents of
 
 The latents are rounded to float16 before the features are formed, so the probe sees the same
 numbers at deployment as in the logged training data.
+
+A checkpoint may carry logit_shift = log(pos_weight) of its class-balanced training loss; the output
+is then sigmoid(logit - logit_shift), the prior-corrected (calibrated) probability. Checkpoints
+without it (v1) use 0.
 """
+import math
+
 import torch
 
 PROBE_FORMAT = 'v2-drop-risk-probe-v1'
@@ -20,9 +26,12 @@ def _half(values):
 
 
 class DropRiskProbe(torch.nn.Module):
-    def __init__(self, dim, hidden, mean, std):
+    def __init__(self, dim, hidden, mean, std, logit_shift=0.):
         super().__init__()
         self.dim, self.hidden = int(dim), int(hidden)
+        self.logit_shift = float(logit_shift)
+        if not math.isfinite(self.logit_shift) or self.logit_shift < 0:
+            raise ValueError('logit_shift must be finite and nonnegative')
         mean = torch.as_tensor(mean, dtype=torch.float32)
         std = torch.as_tensor(std, dtype=torch.float32)
         if mean.shape != (2*self.dim,) or std.shape != mean.shape or not (std > 0).all():
@@ -41,7 +50,7 @@ class DropRiskProbe(torch.nn.Module):
     def block_risk(self, latents, goal, current):
         """[..., D] -> [...] drop probability of each latent."""
         x = (self.features(latents, goal, current)-self.mean)/self.std
-        return torch.sigmoid(self.net(x)[..., 0])
+        return torch.sigmoid(self.net(x)[..., 0]-self.logit_shift)
 
     def forward(self, imagined, goal, current):
         """imagined [N, B, D] WM latents -> [N] maximum drop probability over PROBE_BLOCKS."""
@@ -55,18 +64,22 @@ class DropRiskProbe(torch.nn.Module):
         return risk
 
 
-def save_probe(path, state_dict, mean, std, hidden, meta):
+def save_probe(path, state_dict, mean, std, hidden, meta, logit_shift=0.):
     """Write a probe checkpoint; meta must be JSON-like (it is stored in the evaluation manifest)."""
     mean = torch.as_tensor(mean, dtype=torch.float32).cpu()
-    torch.save(dict(format=PROBE_FORMAT, blocks=list(PROBE_BLOCKS), dim=len(mean)//2, hidden=int(hidden),
-                    mean=mean, std=torch.as_tensor(std, dtype=torch.float32).cpu(),
-                    state_dict={key: value.detach().cpu() for key, value in state_dict.items()}, meta=meta), path)
+    payload = dict(format=PROBE_FORMAT, blocks=list(PROBE_BLOCKS), dim=len(mean)//2, hidden=int(hidden),
+                   mean=mean, std=torch.as_tensor(std, dtype=torch.float32).cpu(),
+                   state_dict={key: value.detach().cpu() for key, value in state_dict.items()}, meta=meta)
+    if logit_shift:
+        payload['logit_shift'] = float(logit_shift)
+    torch.save(payload, path)
 
 
 def load_probe(path, device='cpu'):
     payload = torch.load(path, map_location='cpu', weights_only=True)
     if payload.get('format') != PROBE_FORMAT or tuple(payload['blocks']) != PROBE_BLOCKS:
         raise ValueError('Not a v2 drop-risk probe for blocks 4/8/12/16')
-    probe = DropRiskProbe(payload['dim'], payload['hidden'], payload['mean'], payload['std'])
+    probe = DropRiskProbe(payload['dim'], payload['hidden'], payload['mean'], payload['std'],
+                          payload.get('logit_shift', 0.))
     probe.net.load_state_dict(payload['state_dict'])
     return probe.to(device).eval().requires_grad_(False), payload['meta']

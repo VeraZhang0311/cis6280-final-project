@@ -11,8 +11,8 @@ from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, RISK_WEIGHTS,
-    TRAJECTORY_SPECS,
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, FINAL_GATED_RISK, MODES, ORACLE_MODES, PLANNING_HORIZONS,
+    RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 SWITCH_TAU = .25
@@ -38,6 +38,7 @@ class Selection:
     retention: torch.Tensor | None = None
     risk: torch.Tensor | None = None
     risk_weight: float | None = None
+    risk_active: bool | None = None
     wrist_rms: torch.Tensor | None = None
     action_rms: torch.Tensor | None = None
     retention_rule: str | None = None
@@ -69,17 +70,19 @@ class Selection:
                      selection_rule='active_first_lookahead' if self.lookahead_used else self.selection_rule)
         if self.risk is not None:
             trace.update(candidate_drop_risk=values(self.risk), risk_weight=self.risk_weight,
-                         min_candidate=int(self.active_min.argmin()))
+                         risk_active=self.risk_active, min_candidate=int(self.active_min.argmin()))
         return trace
 
 
 def select_candidate(active_distances, mode, threshold, next_distances=None, next_threshold=None,
-                     hold_active=False, first_block_actions=None, drop_risk=None):
+                     hold_active=False, first_block_actions=None, drop_risk=None, risk_active=True):
     """Pure selection over future distances; ties retain the earliest candidate.
 
     next_distances contains only each candidate's terminal distance to next goal.
     No observed state or real active index is changed here.
     drop_risk [N] is the learned probe's drop probability, required by and only valid for risk modes.
+    risk_active=False (final-gated risk modes before the final goal) keeps A4-32's pick exactly and
+    only logs the risk.
     """
     original_mode = mode
     hold_modes = ('A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A4-32-T1-L4-HOLD')
@@ -87,6 +90,8 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
         raise ValueError('hold_active is only valid for a hold mode')
     if (drop_risk is not None) != (original_mode in RISK_WEIGHTS):
         raise ValueError('drop_risk is required by and only valid for a risk mode')
+    if not risk_active and original_mode not in FINAL_GATED_RISK:
+        raise ValueError('risk_active=False is only valid for a final-gated risk mode')
     if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', *BRANCH_MODES):
         # Oracle modes log the unchanged A4-32 WM pick; the oracle choice is applied by the agent.
         # BRANCH-LOG executes that pick.
@@ -148,6 +153,11 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
             raise ValueError('Expected one drop probability in [0, 1] per candidate')
         gap = threshold/SWITCH_TAU
         selection.risk, selection.risk_weight = drop_risk, RISK_WEIGHTS[mode]
+        selection.risk_active = bool(risk_active)
+        if not risk_active:
+            # Gate closed: A4-32's own pick and cost (the earliest minimum distance).
+            selection.selection_rule = 'active_min_risk_gate_closed'
+            return selection
         selection.cost = minimum/gap.clamp_min(SCORE_EPS)+RISK_WEIGHTS[mode]*drop_risk.float()
         selection.best = int(selection.cost.argmin())
         selection.selection_rule = 'min_plus_drop_risk'
@@ -484,13 +494,16 @@ class GoalActorAgent:
             if self.mode == 'A3' and self.index+1 < len(self.goals):
                 next_distances = (imagined[:, -1].float()-self.goals[self.index+1]).square().sum(-1)
                 next_threshold = self.thresholds[self.index+1]
-            drop_risk = None
+            drop_risk, risk_active = None, True
             if self.mode in RISK_WEIGHTS:
+                # Final-gated modes still run (and log) the probe before the final goal.
                 drop_risk = self.risk_probe(imagined.float(), active, z)
                 calls['risk_probe'] = 1
+                risk_active = self.mode not in FINAL_GATED_RISK or self.index == len(self.goals)-1
             selection = select_candidate(distances, self.mode, self.thresholds[self.index],
                                          next_distances, next_threshold, hold_active=self.hold_latched,
-                                         first_block_actions=raw[:, 0], drop_risk=drop_risk)
+                                         first_block_actions=raw[:, 0], drop_risk=drop_risk,
+                                         risk_active=risk_active)
             selected, choice = selection.best, selection.trace()
             calls.update(action_encoder=1, wm_rollout=1, predictor=self.planning_horizon)
             if self.mode in ORACLE_MODES:

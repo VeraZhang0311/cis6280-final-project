@@ -1,0 +1,450 @@
+{
+  "groups": {
+    "A4-32": {
+      "episodes": 120,
+      "mean_peak_boxes": 2.9583333333333335,
+      "mean_final_boxes": 2.216666666666667,
+      "mean_peak_to_final_loss": 0.7416666666666667,
+      "success": 0.275,
+      "peak_reached": {
+        "1": 0.9666666666666667,
+        "2": 0.9,
+        "3": 0.7,
+        "4": 0.39166666666666666
+      },
+      "final_reached": {
+        "1": 0.9583333333333334,
+        "2": 0.6333333333333333,
+        "3": 0.35,
+        "4": 0.275
+      },
+      "mean_decision_s": 0.44300581264919797,
+      "p95_decision_s": 0.4806356728076935,
+      "calls": {
+        "encoder": 40581,
+        "policy": 40581,
+        "policy_velocity": 405810,
+        "action_encoder": 40581,
+        "wm_rollout": 40581,
+        "predictor": 649296
+      },
+      "first_to_second": {
+        "at_risk": 116,
+        "events": 108,
+        "censored": 8,
+        "conversion": 0.9310344827586207,
+        "km_median_s": 33.800000000000004
+      },
+      "third_to_fourth": {
+        "at_risk": 84,
+        "events": 47,
+        "censored": 37,
+        "conversion": 0.5595238095238095,
+        "km_median_s": 45.400000000000006
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 47,
+        "retained": 33,
+        "rate": 0.7021276595744681
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40581,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    },
+    "A4-32-FRISK4": {
+      "episodes": 120,
+      "mean_peak_boxes": 2.966666666666667,
+      "mean_final_boxes": 2.275,
+      "mean_peak_to_final_loss": 0.6916666666666667,
+      "success": 0.275,
+      "peak_reached": {
+        "1": 0.9666666666666667,
+        "2": 0.9,
+        "3": 0.7,
+        "4": 0.4
+      },
+      "final_reached": {
+        "1": 0.9583333333333334,
+        "2": 0.6583333333333333,
+        "3": 0.38333333333333336,
+        "4": 0.275
+      },
+      "mean_decision_s": 0.46696034505390466,
+      "p95_decision_s": 0.5164552717935293,
+      "calls": {
+        "encoder": 40598,
+        "policy": 40598,
+        "policy_velocity": 405980,
+        "action_encoder": 40598,
+        "wm_rollout": 40598,
+        "predictor": 649568,
+        "risk_probe": 40598
+      },
+      "first_to_second": {
+        "at_risk": 116,
+        "events": 108,
+        "censored": 8,
+        "conversion": 0.9310344827586207,
+        "km_median_s": 33.800000000000004
+      },
+      "third_to_fourth": {
+        "at_risk": 84,
+        "events": 48,
+        "censored": 36,
+        "conversion": 0.5714285714285714,
+        "km_median_s": 45.300000000000004
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 48,
+        "retained": 33,
+        "rate": 0.6875
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40598,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    },
+    "A4-32-FRISK16": {
+      "episodes": 120,
+      "mean_peak_boxes": 2.975,
+      "mean_final_boxes": 2.216666666666667,
+      "mean_peak_to_final_loss": 0.7583333333333333,
+      "success": 0.26666666666666666,
+      "peak_reached": {
+        "1": 0.9666666666666667,
+        "2": 0.9,
+        "3": 0.7,
+        "4": 0.4083333333333333
+      },
+      "final_reached": {
+        "1": 0.9583333333333334,
+        "2": 0.6416666666666667,
+        "3": 0.35,
+        "4": 0.26666666666666666
+      },
+      "mean_decision_s": 0.4706390590671316,
+      "p95_decision_s": 0.5176738650538028,
+      "calls": {
+        "encoder": 40679,
+        "policy": 40679,
+        "policy_velocity": 406790,
+        "action_encoder": 40679,
+        "wm_rollout": 40679,
+        "predictor": 650864,
+        "risk_probe": 40679
+      },
+      "first_to_second": {
+        "at_risk": 116,
+        "events": 108,
+        "censored": 8,
+        "conversion": 0.9310344827586207,
+        "km_median_s": 33.800000000000004
+      },
+      "third_to_fourth": {
+        "at_risk": 84,
+        "events": 49,
+        "censored": 35,
+        "conversion": 0.5833333333333334,
+        "km_median_s": 44.900000000000006
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 49,
+        "retained": 32,
+        "rate": 0.6530612244897959
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40679,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    },
+    "A4-32-RISK16-V2": {
+      "episodes": 120,
+      "mean_peak_boxes": 2.8833333333333333,
+      "mean_final_boxes": 2.25,
+      "mean_peak_to_final_loss": 0.6333333333333333,
+      "success": 0.275,
+      "peak_reached": {
+        "1": 0.975,
+        "2": 0.8916666666666667,
+        "3": 0.7,
+        "4": 0.31666666666666665
+      },
+      "final_reached": {
+        "1": 0.95,
+        "2": 0.6833333333333333,
+        "3": 0.3416666666666667,
+        "4": 0.275
+      },
+      "mean_decision_s": 0.47020010215700675,
+      "p95_decision_s": 0.517337406007573,
+      "calls": {
+        "encoder": 40758,
+        "policy": 40758,
+        "policy_velocity": 407580,
+        "action_encoder": 40758,
+        "wm_rollout": 40758,
+        "predictor": 652128,
+        "risk_probe": 40758
+      },
+      "first_to_second": {
+        "at_risk": 117,
+        "events": 107,
+        "censored": 10,
+        "conversion": 0.9145299145299145,
+        "km_median_s": 34.1
+      },
+      "third_to_fourth": {
+        "at_risk": 84,
+        "events": 38,
+        "censored": 46,
+        "conversion": 0.4523809523809524,
+        "km_median_s": 59.400000000000006
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 38,
+        "retained": 33,
+        "rate": 0.868421052631579
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40758,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    },
+    "A4-32-FRISK4-V2": {
+      "episodes": 120,
+      "mean_peak_boxes": 2.966666666666667,
+      "mean_final_boxes": 2.216666666666667,
+      "mean_peak_to_final_loss": 0.75,
+      "success": 0.26666666666666666,
+      "peak_reached": {
+        "1": 0.9666666666666667,
+        "2": 0.9,
+        "3": 0.7,
+        "4": 0.4
+      },
+      "final_reached": {
+        "1": 0.95,
+        "2": 0.625,
+        "3": 0.375,
+        "4": 0.26666666666666666
+      },
+      "mean_decision_s": 0.4700057929126134,
+      "p95_decision_s": 0.5171918610110879,
+      "calls": {
+        "encoder": 40657,
+        "policy": 40657,
+        "policy_velocity": 406570,
+        "action_encoder": 40657,
+        "wm_rollout": 40657,
+        "predictor": 650512,
+        "risk_probe": 40657
+      },
+      "first_to_second": {
+        "at_risk": 116,
+        "events": 108,
+        "censored": 8,
+        "conversion": 0.9310344827586207,
+        "km_median_s": 33.800000000000004
+      },
+      "third_to_fourth": {
+        "at_risk": 84,
+        "events": 48,
+        "censored": 36,
+        "conversion": 0.5714285714285714,
+        "km_median_s": 45.5
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 48,
+        "retained": 32,
+        "rate": 0.6666666666666666
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40657,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    }
+  },
+  "paired_comparisons": {
+    "A4-32-FRISK4_minus_A4-32": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.008333333333333333,
+          "ci95": [
+            0.0,
+            0.025
+          ]
+        },
+        "final_boxes": {
+          "difference": 0.05833333333333333,
+          "ci95": [
+            -0.06666666666666667,
+            0.19166666666666668
+          ]
+        },
+        "success": {
+          "difference": 0.0,
+          "ci95": [
+            -0.041666666666666664,
+            0.049999999999999996
+          ]
+        }
+      }
+    },
+    "A4-32-FRISK16_minus_A4-32": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.016666666666666666,
+          "ci95": [
+            -0.016666666666666666,
+            0.049999999999999996
+          ]
+        },
+        "final_boxes": {
+          "difference": 5.551115123125783e-18,
+          "ci95": [
+            -0.15854166666666664,
+            0.15833333333333333
+          ]
+        },
+        "success": {
+          "difference": -0.008333333333333333,
+          "ci95": [
+            -0.049999999999999996,
+            0.03333333333333333
+          ]
+        }
+      }
+    },
+    "A4-32-RISK16-V2_minus_A4-32": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": -0.075,
+          "ci95": [
+            -0.2583333333333333,
+            0.09999999999999999
+          ]
+        },
+        "final_boxes": {
+          "difference": 0.03333333333333333,
+          "ci95": [
+            -0.19187500000000002,
+            0.25
+          ]
+        },
+        "success": {
+          "difference": -2.7755575615628915e-18,
+          "ci95": [
+            -0.08333333333333333,
+            0.06666666666666668
+          ]
+        }
+      }
+    },
+    "A4-32-FRISK4-V2_minus_A4-32": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.008333333333333333,
+          "ci95": [
+            -0.025,
+            0.049999999999999996
+          ]
+        },
+        "final_boxes": {
+          "difference": -2.7755575615628915e-18,
+          "ci95": [
+            -0.1,
+            0.10833333333333332
+          ]
+        },
+        "success": {
+          "difference": -0.008333333333333333,
+          "ci95": [
+            -0.03333333333333333,
+            0.01666666666666667
+          ]
+        }
+      }
+    },
+    "A4-32-FRISK16_minus_A4-32-FRISK4": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.008333333333333333,
+          "ci95": [
+            -0.016666666666666666,
+            0.041666666666666664
+          ]
+        },
+        "final_boxes": {
+          "difference": -0.05833333333333333,
+          "ci95": [
+            -0.175,
+            0.07500000000000001
+          ]
+        },
+        "success": {
+          "difference": -0.008333333333333333,
+          "ci95": [
+            -0.041666666666666664,
+            0.025
+          ]
+        }
+      }
+    },
+    "A4-32-FRISK4-V2_minus_A4-32-FRISK4": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.0,
+          "ci95": [
+            -0.03333333333333333,
+            0.03333333333333333
+          ]
+        },
+        "final_boxes": {
+          "difference": -0.058333333333333334,
+          "ci95": [
+            -0.21666666666666665,
+            0.09166666666666666
+          ]
+        },
+        "success": {
+          "difference": -0.008333333333333333,
+          "ci95": [
+            -0.05833333333333333,
+            0.03333333333333333
+          ]
+        }
+      }
+    }
+  },
+  "reference_groups": [],
+  "wall_s": 6767.467238766141,
+  "wall_scope": "current_attempt"
+}

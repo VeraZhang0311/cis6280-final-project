@@ -13,7 +13,8 @@ import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, PLANNING_HORIZONS, RISK_MODES, RISK_PROBE_SLOT, RISK_WEIGHTS,
+    TRAJECTORY_SPECS,
 )
 
 _agents = {}
@@ -293,6 +294,7 @@ def paired_comparisons(results, draws=2000):
               ('A4-32-ORACLE-TASK', 'A4-32-ORACLE-LATENT')]
     pairs += [(mode, 'A4-32') for mode in RISK_WEIGHTS]
     pairs += [('A4-32-RISK4', 'A4-32-RISK1'), ('A4-32-RISK16', 'A4-32-RISK4')]
+    pairs += [('A4-32-FRISK16', 'A4-32-FRISK4'), ('A4-32-FRISK4-V2', 'A4-32-FRISK4')]
     for left, right in dict.fromkeys(pairs):
         if left not in results or right not in results:
             continue
@@ -414,14 +416,21 @@ def load_a4_reference(folder, current, wm_info):
     return rows, dict(path=str(folder.resolve()), manifest_sha256=sha256(folder/'run.json'), episode_sha256=hashes)
 
 
+def risk_probe_path(args, mode):
+    """The probe checkpoint a risk mode loads, by its probe slot; None for every other mode."""
+    if mode not in RISK_WEIGHTS:
+        return None
+    return str((args.risk_probe if RISK_PROBE_SLOT[mode] == 'v1' else args.risk_probe_v2).resolve())
+
+
 def episode_jobs(args, mode, scenes):
-    """One job per (sample seed, scene); only risk modes receive the drop-risk probe."""
+    """One job per (sample seed, scene); only risk modes receive a drop-risk probe."""
     return [dict(mode=mode, policy=str(args.policy.resolve()), world_model=str(args.world_model.resolve()),
                  a4_cumulative_step=args.a4_cumulative_step,
                  wm_selection=str(args.wm_selection.resolve()) if args.wm_selection else None,
                  wm_evaluation_receipt=(str(args.wm_evaluation_receipt.resolve())
                                         if args.wm_evaluation_receipt else None),
-                 risk_probe=str(args.risk_probe.resolve()) if mode in RISK_WEIGHTS else None,
+                 risk_probe=risk_probe_path(args, mode),
                  goals=str(args.goals.resolve()), device=args.device, scene=scene, sample_seed=sample,
                  target=4, horizon=args.horizon, video=i < args.videos, resume=args.resume,
                  folder=str((args.out/mode/'episodes'/f'scene-{scene}.sample-{sample}').resolve()))
@@ -446,7 +455,8 @@ def main(argv=None):
     parser.add_argument('--wm-selection', type=Path, help='A5 completed shared WM selection.json receipt')
     parser.add_argument('--wm-evaluation-receipt', type=Path,
                         help='Explicit user-requested intermediate WM identity; leaves original selection unchanged')
-    parser.add_argument('--risk-probe', type=Path, help='Drop-risk probe checkpoint for the A4-32-RISK* groups')
+    parser.add_argument('--risk-probe', type=Path, help='Drop-risk probe checkpoint for risk groups using probe v1')
+    parser.add_argument('--risk-probe-v2', type=Path, help='Drop-risk probe checkpoint for risk groups using probe v2')
     parser.add_argument('--sample-seeds', type=int, nargs='+', default=[0, 2, 3])
     parser.add_argument('--split', choices=('train', 'val', 'test'), default='val')
     parser.add_argument('--out', type=Path, required=True)
@@ -466,8 +476,9 @@ def main(argv=None):
         parser.error('A5 requires --wm-selection')
     if args.wm_evaluation_receipt and not a5:
         parser.error('--wm-evaluation-receipt requires only A5 groups')
-    if any(mode in RISK_WEIGHTS for mode in args.groups) != (args.risk_probe is not None):
-        parser.error('--risk-probe is required by and only valid with A4-32-RISK* groups')
+    for slot, flag, value in (('v1', '--risk-probe', args.risk_probe), ('v2', '--risk-probe-v2', args.risk_probe_v2)):
+        if any(RISK_PROBE_SLOT.get(mode) == slot for mode in args.groups) != (value is not None):
+            parser.error(f'{flag} is required by and only valid with risk groups that use probe {slot}')
     if args.reference_run and not (a5 or all(mode.startswith('A4-') for mode in args.groups)):
         parser.error('Reference reuse requires only A4 groups or only A5 groups')
     scenes = scene_list(args)
@@ -549,11 +560,13 @@ def main(argv=None):
                                             'ORACLE branches for the same 32 candidates and save per-block real '
                                             'latents, distances, tower counts, WM predictions and actions to '
                                             'branches.npz'),
-                                risk_weights=RISK_WEIGHTS,
+                                risk_weights=RISK_WEIGHTS, risk_modes=RISK_MODES,
                                 RISK=('A4-32-RISK<w>: minimum WM distance over blocks 1..16 divided by the active '
                                       'reference gap, plus w x the maximum drop-risk probe probability over '
                                       'imagined blocks 4/8/12/16 (probe input: float16 latent minus the active goal '
-                                      'and minus the current observation latent); earliest tie'),
+                                      'and minus the current observation latent); earliest tie. A4-32-FRISK<w>: '
+                                      'the same, but only while the final goal is active; before it, exactly the '
+                                      'A4-32 pick (the probe still runs and is logged). -V2: probe v2'),
                                 oracle_timing='decision time includes simulator branches; not comparable to A4-32',
                                 tie_break='earliest candidate', decision_timing='CUDA synchronized; excludes reset/render/video',
                                 call_units='encoder batches; policy sample calls / velocity forwards; predictor autoregressive steps'),
@@ -562,11 +575,12 @@ def main(argv=None):
                                  gpu=torch.cuda.get_device_name(gpus[0]) if args.device == 'cuda' else None,
                                  dtype=str(amp_dtype()) if args.device == 'cuda' else 'torch.float32',
                                  versions={name: version(name) for name in ('torch', 'numpy', 'mujoco', 'imageio')}))
-    if args.risk_probe:
+    probes = {key: path for key, path in (('risk_probe', args.risk_probe), ('risk_probe_v2', args.risk_probe_v2))
+              if path is not None}
+    for key, path in probes.items():
         from assignment.training.planning.drop_risk import load_probe
-        _, probe_meta = load_probe(args.risk_probe)
-        manifest['models']['risk_probe'] = dict(path=str(args.risk_probe.resolve()), sha256=sha256(args.risk_probe),
-                                                meta=probe_meta)
+        _, probe_meta = load_probe(path)
+        manifest['models'][key] = dict(path=str(path.resolve()), sha256=sha256(path), meta=probe_meta)
     if args.experiment_plan:
         plan = json.loads(args.experiment_plan.read_text(encoding='utf-8'))
         for key in ('scene_seeds', 'sample_seeds'):
@@ -575,7 +589,7 @@ def main(argv=None):
         if (not set(args.groups) <= set(plan['groups']) or args.horizon != plan['horizon']
                 or args.workers != plan['workers'] or args.videos != plan['videos']):
             raise ValueError('Frozen experiment groups/task/runtime differ')
-        for key in ('goal_actor', 'world_model', 'goals')+(('risk_probe',) if args.risk_probe else ()):
+        for key in ('goal_actor', 'world_model', 'goals', *probes):
             if plan['models'][key]['sha256'] != manifest['models'][key]['sha256']:
                 raise ValueError(f'Frozen experiment has different {key}')
         manifest['experiment'] = dict(path=str(args.experiment_plan.resolve()),

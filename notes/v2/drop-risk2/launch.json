@@ -1,0 +1,66 @@
+{
+  "schema": "v2-drop-risk2-launch-v1",
+  "status": "complete",
+  "branch": "tianzi/v2.0-integration",
+  "base_commit": "16650cd",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v2-drop-risk2-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree: tree f74a1e1e for the probe screens (1581918, 1581962), then extracted over the workspace as tree 84772f5a (calibration, gate) and fa302b11 (final mode names and plan) before probe v2 (1581976 ran on 84772f5a) and the closed-loop jobs; assets/sharpa symlinked to the main checkout",
+  "runtime_python": "/mnt/projects/ll/tianzizh/hoi_data_pipeline_runtime_20261029/bin/python",
+  "plan": "notes/v2/drop-risk2/plan.json",
+  "unit_tests": "90/90 on the GRASP login node (CPU), run on tree fa302b11 just before submission: test_drop_risk, test_score_screen, test_oracle, test_goal_actor, test_goal_policy, test_onpolicy_a5",
+  "probe_jobs": {
+    "1581918": "batch, 16 CPUs, COMPLETED 0:0 in 00:09:49: four probes with offline screens (v1 rerun, imagined+empty negatives, imagined only, empty negatives only); the v1 rerun weights equal the frozen v1 checkpoint tensor for tensor (the file hash differs because its metadata records the new workspace and profile)",
+    "1581962": "batch, 16 CPUs, COMPLETED 0:0 in 00:01:55: calibration screen (raw vs prior-corrected outputs for v1, empty negatives, imagined+empty)",
+    "1581976": "batch, 16 CPUs, COMPLETED 0:0 in 00:02:38: probe v2 = screen_scores.py --probe --probe-min-count 0 --probe-calibrate --save-probe checkpoints/drop-risk-probe-v2.pt; sha256 e60f23bb2a895d5c1423d84e7e9c9d7e89848dd93b04d90bfb5d0cc94b31be2d; logit shift 3.744; weights chosen on fit (WM distances): 16 ungated, 4 final-gated"
+  },
+  "renamed": "the first imagined+empty probe was saved as checkpoints/drop-risk-probe-v2.pt by 1581918 and renamed drop-risk-probe-imagined-empty.pt (with its screen folder and log) before the final v2 was trained",
+  "smoke_job": {
+    "id": "1581986",
+    "scope": "first plan scene, sample seed 0, 100 steps, A4-32-FRISK4 and A4-32-RISK16-V2, one worker, --device cpu",
+    "resources": "batch, qos normal, 4 CPUs, 16G, no requeue; logs/smoke-cpu.sbatch",
+    "output": "outputs/planning/v2/drop-risk2-smoke-cpu",
+    "state": "COMPLETED 0:0 in 00:05:20; both groups ran 100 steps (20 decisions) with 20 probe calls; FRISK4 kept the gate closed at all 20 (rule active_min_risk_gate_closed, picks = min); RISK16-V2 had the gate open, v2 risk below 5e-5 with no box, no pick changed; manifest records both probe shas and v2 logit shift 3.744"
+  },
+  "full_job": {
+    "id": "1581987",
+    "resources": "liu-compute, ll-med, gpu:l40:1, 20 CPUs, 64G, 1-00:00:00, requeue, open-mode append",
+    "command": "sbatch ... --export=ALL,TASK_ROOT=<workspace>,PLAN=notes/v2/drop-risk2/plan.json,OUT=outputs/planning/v2/drop-risk2 scripts/evaluate_drop_risk.sbatch",
+    "log": "logs/full-1581987.log",
+    "output": "outputs/planning/v2/drop-risk2",
+    "episodes": "600 (5 groups x 20 scenes x sample seeds 0/2/3/4/5/6)",
+    "started": "at submission on ll-l40-0, in parallel with the CPU smoke",
+    "in_run_check": "after A4-32 120/120 and FRISK4 32: FRISK4 took min_candidate at every gate-closed decision and matched A4-32 up to the first open decision in 32/32 episodes; gate open in 13.7% of decisions, pick changed in 30.5% of those. A4-32 matched the previous run in 119/120 episodes: scene 100137 seed 5 diverged at decision 167, where the observation itself differed (goal distance 22.851 vs 22.865) after identical picks and WM predictions at 166, so the source is execution or rendering nondeterminism, not the planner",
+    "state": "COMPLETED 0:0 in 01:52:51 on ll-l40-0, no restart (restart_count 0), no traceback; 600/600 episodes"
+  },
+  "file_sha256": {
+    "assignment/training/planning/drop_risk.py": "116069e5b08a4a1c673bb9b19c27dbd50945cd88f060a36881b2fcb9b0770843",
+    "assignment/training/planning/goal_actor.py": "3cd8aa5005d183a02155a09586bccf8ce18bb70e774b124afc3af37827b0f8b7",
+    "assignment/training/planning/evaluate_goal_actor.py": "dd7f2e3e4f90f7162638db985d2f730e9ee5e62a45d64a3f172980a5289bab3c",
+    "assignment/training/planning/variants.py": "77fa2b80226dd51b5b0c69936e11bd638478cb6b6500aaf090ff51b031757b97",
+    "tests/test_drop_risk.py": "5c0abb6d1152f69b107ac0eb0b559b615ea790782c7d392d3f25863b85582506",
+    "tests/test_score_screen.py": "b5b80d1ed5b4eefe53d46ec39b1d74f3a2f3a823f53c72caad13bacb2ca7da1d",
+    "notes/v2/score-screen/screen_scores.py": "79a15c1e29a7e5b6433197b5d6454eb89fc8182714b1130dcce01062144b89dd",
+    "scripts/evaluate_drop_risk.sbatch": "a456ed05dd7118268fb6966b2aece38158dc49f2f7dee5f42899e630cf8e7251",
+    "notes/v2/drop-risk2/plan.json": "1be83d39d0acb0615e206aaebc057f22581cc714a486e0688708b1fca35f7584",
+    "notes/v2/drop-risk2/report_drop_risk2.py": "bd2ab801b93e5585c1c81c96191a2d9bcc07d7a34520232d79f92fad29fb3ebf",
+    "notes/v2/drop-risk2/diagnose_gate.py": "c79584435106cf97a92b85516a88481aa84a55c96657c149f9d45e10d25f7d7f",
+    "notes/v2/drop-risk2/reach_time.py": "b5ad9d188cce80257cda59b5cde7d22fcf5caf7ca45d2db822513f4f5f0e4c69"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as deployed",
+  "note": "Results come only from Slurm 1581987; the CPU smoke 1581986 is a wiring check.",
+  "report": {
+    "results": "notes/v2/drop-risk2/RESULTS.md: tables generated on GRASP by report_drop_risk2.py (evidence/RESULTS.md) plus the diagnostic tables, retention and reach-time checks, and reading",
+    "report_command": "notes/v2/drop-risk2/report_drop_risk2.py outputs/planning/v2/drop-risk2 --previous /mnt/projects/ll/tianzizh/cis6280-v2-drop-risk-20261201-01/outputs/planning/v2/drop-risk --cross A4-32-RISK16-V2:A4-32-RISK16 A4-32-FRISK4:A4-32-RISK4 A4-32-FRISK16:A4-32-RISK16",
+    "diagnostic_command": "notes/v2/drop-risk2/diagnose_gate.py outputs/planning/v2/drop-risk2 --previous /mnt/projects/ll/tianzizh/cis6280-v2-drop-risk-20261201-01/outputs/planning/v2/drop-risk > DIAGNOSE.txt",
+    "reach_time_command": "notes/v2/drop-risk2/reach_time.py notes/v2/drop-risk2/evidence/drop-risk2-evidence-600.tar.gz notes/v2/drop-risk/evidence/drop-risk-evidence-480.tar.gz (local, from the bundles)",
+    "prefix_check": "the only gated episode that leaves A4-32's pick sequence before its gate opens is scene 100137 seed 5 in all three gated groups; the observation differs first (decisions 142 / 167 / 162 for FRISK4 / FRISK16 / FRISK4-V2), before the gate opens (255 / 247 / 248)",
+    "evidence": {
+      "folder": "notes/v2/drop-risk2/evidence",
+      "bundle": "drop-risk2-evidence-600.tar.gz",
+      "bundle_sha256": "051d2aca69309a15b7b75429a7627af8de1ce450b2289feaa5c8c2519d528cb7",
+      "bundle_bytes": 1898009,
+      "cluster_path": "/mnt/projects/ll/tianzizh/cis6280-v2-drop-risk2-20261201-01/drop-risk2-evidence-600.tar.gz",
+      "contents": "outputs/planning/v2/drop-risk2: run.json, attempts.jsonl, summary.json, RESULTS.md, DIAGNOSE.txt, the five group summary.json and the 600 episode.json records; logs/full-1581987.log (611 members). steps.jsonl (692 MB), counts.jsonl and videos remain on GRASP."
+    }
+  }
+}

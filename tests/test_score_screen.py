@@ -70,7 +70,7 @@ class MetricTests(unittest.TestCase):
         self.assertIsNone(ss.paired_scene_bootstrap(rows[:1], 'true', 'stay', 'min'))
 
 
-def probe_row(rng, split, scene, count_before=1, n=4, dim=3):
+def probe_row(rng, split, scene, count_before=1, n=4, dim=3, final_goal=False):
     """Real latent dim 0 > 0 marks a dropped tower; imagined latents are noisy copies."""
     real = rng.normal(size=(n, len(ss.PROBE_BLOCKS), dim)).astype(np.float16)
     label = real[..., 0] > 0
@@ -83,7 +83,7 @@ def probe_row(rng, split, scene, count_before=1, n=4, dim=3):
                 nmin={'true': np.zeros(n), 'wm': np.zeros(n)},
                 probe=dict(real=real, imagined=(real+rng.normal(scale=.1, size=real.shape)).astype(np.float16),
                            available=available, label=label, goal=np.zeros(dim, np.float16),
-                           current=np.zeros(dim, np.float16)))
+                           current=np.zeros(dim, np.float16), final_goal=final_goal))
 
 
 class ProbeTests(unittest.TestCase):
@@ -124,6 +124,68 @@ class ProbeTests(unittest.TestCase):
         chosen = [r['end_count'][r['picks']['true']['risk']] for r in rows]
         self.assertGreater(np.mean(chosen), np.mean([r['end_count'][0] for r in rows]))
         self.assertFalse(ss.probe_stage([probe_row(rng, 'fit', 1, count_before=0)])['trained'])
+
+    def test_min_count_zero_keeps_empty_towers_as_negatives(self):
+        rng = np.random.default_rng(3)
+        rows = [probe_row(rng, 'fit', 1), probe_row(rng, 'fit', 2, count_before=0)]
+        rows[1]['probe']['label'][:] = False          # nothing can drop from an empty table
+        x1, y1 = ss.probe_examples(rows)
+        x0, y0 = ss.probe_examples(rows, 'imagined', min_count=0)
+        self.assertEqual((len(y1), len(y0)), (16, 32))
+        self.assertFalse(y0[16:].any())
+        np.testing.assert_array_equal(x0[:16], ss.probe_features(rows[0]['probe']['imagined'].reshape(-1, 3),
+                                                                 rows[0]['probe']['goal'], rows[0]['probe']['current']))
+
+    def test_final_gate_adds_risk_only_under_the_final_goal(self):
+        rng = np.random.default_rng(4)
+        rows = []
+        for final in (False, True):
+            r = probe_row(rng, 'heldout', 1, n=3, final_goal=final)
+            r['nmin'] = {'true': np.array([0., .5, 1.]), 'wm': np.array([0., .5, 1.])}
+            r['probe']['imagined'][:, :, 0] = np.array([[9.], [0.], [0.]], np.float16)   # candidate 0 is flagged
+            r['probe']['real'][:] = r['probe']['imagined']
+            rows.append(r)
+        ss.add_probe_scores(rows, lambda f: (f[:, 0] > 1).astype(np.float64))
+        for r, final in zip(rows, (False, True)):
+            r['picks']['wm']['min'] = 0
+            self.assertEqual(r['picks']['wm']['min+1risk'], 1)
+            self.assertEqual(r['picks']['wm']['final+1risk'], 1 if final else 0)
+            self.assertEqual(r['picks']['wm']['final+0.25risk'], 0)   # 0 + .25 < .5 even under the gate
+        profile = ss.risk_profile(rows)
+        self.assertEqual(profile['1']['decisions'], 2)
+        self.assertEqual(profile['1']['final_goal_share'], .5)
+        self.assertEqual(profile['1']['min_pick_risk'], 1.)
+        self.assertEqual(profile['1']['override']['min+1risk'], 1.)
+        self.assertEqual(profile['1']['override']['final+1risk'], .5)
+
+    @unittest.skipIf(importlib.util.find_spec('torch') is None, 'torch is not installed')
+    def test_probe_stage_can_train_on_imagined_latents_with_empty_towers(self):
+        rng = np.random.default_rng(5)
+        rows = [probe_row(rng, 'fit', s, n=32, count_before=s % 3) for s in range(60)]
+        rows += [probe_row(rng, 'heldout', s, n=32, count_before=1+s % 2, final_goal=s % 2 == 0) for s in range(60, 80)]
+        for r in rows:
+            if r['count_before'] == 0:
+                r['probe']['label'][:] = False
+        result = ss.probe_stage(rows, train_source='imagined', min_count=0)
+        self.assertEqual((result['train_source'], result['min_count']), ('imagined', 0))
+        self.assertEqual(result['fit_blocks'], 60*32*4)
+        self.assertGreater(result['heldout_block_auc_imagined'], .8)
+        self.assertEqual(set(result['heldout_risk_profile']), {'1', '2'})
+        self.assertIn('final+16risk', rows[0]['picks']['wm'])
+        self.assertEqual(result['logit_shift'], 0.)
+
+    @unittest.skipIf(importlib.util.find_spec('torch') is None, 'torch is not installed')
+    def test_calibration_shifts_the_logit_by_the_class_weight(self):
+        rng = np.random.default_rng(6)
+        rows = [probe_row(rng, 'fit', s, n=32) for s in range(40)]+[probe_row(rng, 'heldout', s, n=32) for s in range(40, 50)]
+        raw = ss.probe_stage([dict(r, picks={'true': {'min': 0}, 'wm': {'min': 0}}, probe=dict(r['probe']))
+                              for r in rows])
+        cal = ss.probe_stage(rows, calibrate=True)
+        rate = cal['fit_positive_rate']
+        self.assertAlmostEqual(cal['logit_shift'], np.log((1-rate)/rate), places=5)
+        for key in ('heldout_block_auc_real', 'heldout_candidate_drop_auc_imagined'):
+            self.assertAlmostEqual(cal[key], raw[key], delta=.01)   # a monotone shift keeps the ranking (up to float ties)
+        self.assertLess(cal['heldout_risk_profile']['1']['min_pick_risk'], raw['heldout_risk_profile']['1']['min_pick_risk'])
 
 
 class FileTests(unittest.TestCase):

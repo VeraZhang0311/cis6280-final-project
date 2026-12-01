@@ -26,7 +26,18 @@ BRANCH_MODES = ORACLE_MODES+(BRANCH_LOG_MODE,)
 # Learned drop-risk scores screened offline in notes/v2/score-screen: the A4-32 minimum distance,
 # normalized by the active goal's reference gap, plus w x the probe's maximum drop probability over
 # imagined blocks 4/8/12/16 (assignment/training/planning/drop_risk.py).
-RISK_WEIGHTS = {'A4-32-RISK1': 1., 'A4-32-RISK4': 4., 'A4-32-RISK16': 16.}
+# mode -> (weight, gate, probe). Gate 'final': the risk term counts only while the episode's final
+# goal is active, and the pick is exactly A4-32's otherwise. Probe 'v1' is the evaluator's
+# --risk-probe (real latents, decisions with a box); 'v2' is --risk-probe-v2 (real latents, empty
+# tables as negatives, prior-corrected output). The v2 weights were chosen on the fit scenes offline.
+RISK_MODES = {
+    'A4-32-RISK1': (1., 'always', 'v1'), 'A4-32-RISK4': (4., 'always', 'v1'), 'A4-32-RISK16': (16., 'always', 'v1'),
+    'A4-32-FRISK4': (4., 'final', 'v1'), 'A4-32-FRISK16': (16., 'final', 'v1'),
+    'A4-32-RISK16-V2': (16., 'always', 'v2'), 'A4-32-FRISK4-V2': (4., 'final', 'v2'),
+}
+RISK_WEIGHTS = {mode: spec[0] for mode, spec in RISK_MODES.items()}
+FINAL_GATED_RISK = frozenset(mode for mode, spec in RISK_MODES.items() if spec[1] == 'final')
+RISK_PROBE_SLOT = {mode: spec[2] for mode, spec in RISK_MODES.items()}
 CANDIDATES.update({mode: 32 for mode in RISK_WEIGHTS})
 MODES = tuple(CANDIDATES)
 TRAJECTORY_SPECS = {
