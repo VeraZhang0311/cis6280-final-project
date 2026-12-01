@@ -41,14 +41,16 @@ def init_worker(counter, gpus, device):
 
 def make_agent(job):
     key = (job['mode'], job['policy'], job['world_model'], job['device'],
-           job.get('a4_cumulative_step', 150000), job.get('wm_selection'), job.get('wm_evaluation_receipt'))
+           job.get('a4_cumulative_step', 150000), job.get('wm_selection'), job.get('wm_evaluation_receipt'),
+           job.get('deterministic_sampling', False))
     if key not in _agents:
         _agents.clear()
         from assignment.training.planning.goal_actor import GoalActorAgent
         _agents[key] = GoalActorAgent(job['policy'], job['device'], mode=job['mode'], world_model=job['world_model'],
                                      a4_cumulative_step=job.get('a4_cumulative_step', 150000),
                                      wm_selection=job.get('wm_selection'),
-                                     wm_evaluation_receipt=job.get('wm_evaluation_receipt'))
+                                     wm_evaluation_receipt=job.get('wm_evaluation_receipt'),
+                                     deterministic_sampling=job.get('deterministic_sampling', False))
     return _agents[key]
 
 
@@ -403,6 +405,8 @@ def main(argv=None):
     parser.add_argument('--wm-evaluation-receipt', type=Path,
                         help='Explicit user-requested intermediate WM identity; leaves original selection unchanged')
     parser.add_argument('--sample-seeds', type=int, nargs='+', default=[0, 2, 3])
+    parser.add_argument('--deterministic-sampling', action='store_true',
+                        help='Replay initial diffusion noise from policy_seed + decision')
     parser.add_argument('--split', choices=('train', 'val', 'test'), default='val')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--resume', action='store_true', help='Skip atomically completed episodes; retry partial episodes')
@@ -473,6 +477,8 @@ def main(argv=None):
                                 planning_horizons=PLANNING_HORIZONS,
                                 trajectory_specs=TRAJECTORY_SPECS,
                                 generate=16, execute=1, n_steps=10,
+                                deterministic_sampling=args.deterministic_sampling,
+                                sampling_noise_identity='policy_seed + decision',
                                 lag=0, switch_tau=.25, next_goal_weight=.25, score_epsilon=1e-8,
                                 action_handling='unnormalize, clip to [-1,1], renormalize for WM/history',
                                 goal_switch='real observation only; strict distance < tau * reference_gap',
@@ -557,6 +563,7 @@ def main(argv=None):
                          wm_evaluation_receipt=(str(args.wm_evaluation_receipt.resolve())
                                                 if args.wm_evaluation_receipt else None),
                          goals=str(args.goals.resolve()), device=args.device, scene=scene, sample_seed=sample,
+                         deterministic_sampling=args.deterministic_sampling,
                          target=4, horizon=args.horizon, video=i < args.videos, resume=args.resume,
                          folder=str((args.out/mode/'episodes'/f'scene-{scene}.sample-{sample}').resolve()))
                     for sample in args.sample_seeds for i, scene in enumerate(scenes)]

@@ -179,7 +179,7 @@ class DFPolicy(nn.Module):
         return flow_matching_loss(lambda x, t: self(z, x, t), actions, mask, generator)
 
     @torch.no_grad()
-    def sample(self, z, steps=None, n_steps=10, lag=0, generator=None):
+    def sample(self, z, steps=None, n_steps=10, lag=0, generator=None, initial_noise=None):
         """Generate `steps` action blocks by Euler integration from t=1 (noise) to t=0 (data).
 
         lag=0: all tokens share one noise level at each step (full-sequence generation).
@@ -187,7 +187,7 @@ class DFPolicy(nn.Module):
         with t_now == t_next at a given step receive a zero update.
         """
         return sample_flow(lambda x, t: self(z, x, t), len(z), steps or self.cfg.horizon,
-                           self.cfg.action_dim, z.device, n_steps, lag, generator)
+                           self.cfg.action_dim, z.device, n_steps, lag, generator, initial_noise)
 
 
 def flow_matching_loss(velocity, actions, mask, generator=None):
@@ -200,9 +200,22 @@ def flow_matching_loss(velocity, actions, mask, generator=None):
 
 
 @torch.no_grad()
-def sample_flow(velocity, batch, horizon, action_dim, device, n_steps=10, lag=0, generator=None):
-    """Original Euler / pyramid sampler, shared without changing its RNG draws."""
-    x = torch.randn(batch, horizon, action_dim, device=device, generator=generator)
+def sample_flow(velocity, batch, horizon, action_dim, device, n_steps=10, lag=0, generator=None,
+                initial_noise=None):
+    """Euler / pyramid sampler with an optional replayable initial noise tensor.
+
+    Passing ``initial_noise`` makes candidate generation independent of ambient RNG
+    state. This is intended for strict paired experiments; omitting it preserves the
+    released sampler and its RNG draw exactly.
+    """
+    expected = (batch, horizon, action_dim)
+    if initial_noise is None:
+        x = torch.randn(expected, device=device, generator=generator)
+    else:
+        if (initial_noise.shape != expected or initial_noise.device != torch.device(device)
+                or initial_noise.dtype != torch.float32 or not torch.isfinite(initial_noise).all()):
+            raise ValueError(f'initial_noise must be a finite float32 tensor with shape {expected} on {device}')
+        x = initial_noise.clone()
     offset = torch.arange(horizon, device=device)*lag
     for s in range(n_steps+(horizon-1)*lag):
         t_now = (1-(s-offset)/n_steps).clamp(0, 1)

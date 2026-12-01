@@ -223,9 +223,10 @@ class AgentTests(unittest.TestCase):
                 self.weight = torch.nn.Parameter(torch.ones(1))
                 self.cfg = types.SimpleNamespace(latent_dim=2, action_dim=125, context=1, horizon=16)
                 self.received = []
-            def sample(self, current, goal, *, steps, n_steps, lag, generator):
+            def sample(self, current, goal, *, steps, n_steps, lag, generator, initial_noise=None):
                 assert (steps, n_steps, lag) == (16, 10, 0)
-                self.received.append((current.clone(), goal.clone()))
+                self.received.append((current.clone(), goal.clone(),
+                                      None if initial_noise is None else initial_noise.clone()))
                 marker = len(self.received)/10
                 blocks = torch.full((len(current), 16, 125), marker)
                 blocks += torch.arange(16)[None, :, None]/1000
@@ -292,7 +293,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(agent.total_calls['policy'], 2)
         self.assertEqual(len(self.wm.action_encoder.received), 0)
         self.assertEqual(agent.last_trace['candidates'], 1)
-        current, goal = self.policy.received[0]
+        current, goal, _ = self.policy.received[0]
         torch.testing.assert_close(current, torch.tensor([[[-.5, 0.]]]))
         torch.testing.assert_close(goal, torch.tensor([[[14.5, 0.]]]))
         self.assertFalse(self.policy.training or self.wm.training)
@@ -348,6 +349,29 @@ class AgentTests(unittest.TestCase):
         agent.reset()
         with self.assertRaises(RuntimeError):
             agent.step(self.frame(0))
+
+    def test_deterministic_sampling_replays_noise_by_policy_seed_and_decision(self):
+        from assignment.training.planning.goal_actor import GoalActorAgent
+        def run(seed):
+            self.policy.received.clear()
+            agent = GoalActorAgent('goal.pt', 'cpu', mode='A4-32', world_model=self.wm_path,
+                                   deterministic_sampling=True)
+            agent.reset(np.stack([self.frame(30), self.frame(60)]), self.frame(0), seed=seed)
+            agent.step(self.frame(0))
+            first = self.policy.received[-1][2]
+            first_trace = dict(agent.last_trace)
+            agent.step(self.frame(0))
+            return first, self.policy.received[-1][2], first_trace, dict(agent.last_trace)
+        first_a, second_a, trace_a, trace_second = run(41)
+        first_b, second_b, trace_b, _ = run(41)
+        self.assertTrue(torch.equal(first_a, first_b))
+        self.assertTrue(torch.equal(second_a, second_b))
+        self.assertFalse(torch.equal(first_a, second_a))
+        self.assertEqual(trace_a['sampling_noise_seed'], 41)
+        self.assertEqual(trace_second['sampling_noise_seed'], 42)
+        self.assertTrue(trace_b['deterministic_sampling'])
+        first_c, _, _, _ = run(42)
+        self.assertTrue(torch.equal(second_a, first_c))
 
     def test_a4_modes_use_expected_scoring_and_candidate_budget(self):
         for mode, count, rule in (('A4-16', 16, 'active_min'), ('A4-32', 32, 'active_min'),
@@ -500,6 +524,13 @@ class AgentTests(unittest.TestCase):
         self.info['data']['include_tail'] = False
         with self.assertRaises(ValueError):
             validate_a4_checkpoint(self.info, 120000)
+
+    def test_actor_rejects_an_encoder_not_paired_with_its_training_latents(self):
+        import hashlib
+        from assignment.training.planning.goal_actor import GoalActorAgent
+        self.info['encoder_sha256'] = hashlib.sha256(b'a different checkpoint').hexdigest()
+        with self.assertRaisesRegex(ValueError, 'encoder SHA256'):
+            GoalActorAgent('goal.pt', 'cpu', mode='A4-32', world_model=self.wm_path)
 
 
 class ReportingTests(unittest.TestCase):

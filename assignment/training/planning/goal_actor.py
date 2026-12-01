@@ -1,6 +1,7 @@
 """Frozen goal actor deployment and reproducible candidate-selection variants."""
 from contextlib import nullcontext
 from dataclasses import dataclass
+import hashlib
 from pathlib import Path
 import time
 
@@ -239,11 +240,13 @@ class GoalActorAgent:
     """
 
     def __init__(self, policy_path, device='cuda', mode='A1', world_model=None, seed=0,
-                 a4_cumulative_step=150000, wm_selection=None, wm_evaluation_receipt=None):
+                 a4_cumulative_step=150000, wm_selection=None, wm_evaluation_receipt=None,
+                 deterministic_sampling=False):
         if mode not in MODES:
             raise ValueError(f'mode must be one of {MODES}')
         self.device = torch.device(device)
         self.mode = mode
+        self.deterministic_sampling = bool(deterministic_sampling)
         self.policy, self.info = load_goal_policy(policy_path, self.device)
         if mode.startswith('A4-'):
             validate_a4_checkpoint(self.info, a4_cumulative_step)
@@ -252,6 +255,14 @@ class GoalActorAgent:
         wm_path = Path(world_model or self.info['encoder'])
         if not wm_path.is_file():
             raise FileNotFoundError(f'Pass world_model with the frozen encoder checkpoint: {wm_path}')
+        expected_encoder_hash = self.info.get('encoder_sha256')
+        if expected_encoder_hash is not None:
+            digest = hashlib.sha256()
+            with wm_path.open('rb') as stream:
+                for chunk in iter(lambda: stream.read(8*1024*1024), b''):
+                    digest.update(chunk)
+            if digest.hexdigest() != expected_encoder_hash:
+                raise ValueError('World-model encoder SHA256 differs from the actor training encoder')
         self.encoder, self.wm_info = load_model(wm_path, self.device)
         if mode.startswith('A5-'):
             from assignment.training.training.onpolicy_a5 import validate_a5_wm
@@ -277,7 +288,8 @@ class GoalActorAgent:
                     expected = expected.repeat(STRIDE)
                 if not torch.equal(actual, expected):
                     raise ValueError(f'Actor and world-model {key} disagree')
-        self.generator = torch.Generator(self.device).manual_seed(seed)
+        self.sampling_seed = int(seed)
+        self.generator = torch.Generator(self.device).manual_seed(self.sampling_seed)
         self.reset()
 
     def _stat(self, name, size, positive=False):
@@ -315,6 +327,7 @@ class GoalActorAgent:
             raise ValueError('init_frame requires goal_frames')
         if seed is not None:
             self.generator.manual_seed(int(seed))
+            self.sampling_seed = int(seed)
         self.frames, self.executed, self.index = [], [], 0
         self.hold_streak, self.hold_exit_streak, self.hold_latched = 0, 0, False
         self.goals = self.gap = self.thresholds = self.last_trace = None
@@ -375,7 +388,13 @@ class GoalActorAgent:
         self._sync()
         policy_start = time.perf_counter()
         with self._autocast():
-            blocks = self.policy.sample(current, goal, steps=HORIZON, n_steps=10, lag=0, generator=self.generator)
+            initial_noise = None
+            if self.deterministic_sampling:
+                replay = torch.Generator(self.device).manual_seed(self.sampling_seed+self.decision)
+                initial_noise = torch.randn((n, HORIZON, STRIDE*RAW_ACTION_DIM), device=self.device,
+                                            generator=replay)
+            blocks = self.policy.sample(current, goal, steps=HORIZON, n_steps=10, lag=0,
+                                        generator=self.generator, initial_noise=initial_noise)
         self._sync()
         policy_end = time.perf_counter()
         if blocks.shape != (n, HORIZON, STRIDE*RAW_ACTION_DIM) or not torch.isfinite(blocks).all():
@@ -418,6 +437,8 @@ class GoalActorAgent:
             self.total_calls[key] += count
         self.last_trace = dict(
             decision=self.decision, mode=self.mode, active_index_before=previous, active_index=self.index,
+            deterministic_sampling=self.deterministic_sampling,
+            sampling_noise_seed=(self.sampling_seed+self.decision if self.deterministic_sampling else None),
             next_index=self.index+1 if self.index+1 < len(self.goals) else None,
             goal_distance=float(observed_distance), goal_threshold=float(self.thresholds[self.index]),
             next_goal_threshold=float(self.thresholds[self.index+1]) if self.index+1 < len(self.goals) else None,

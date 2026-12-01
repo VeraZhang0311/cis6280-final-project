@@ -77,9 +77,9 @@ class GoalDFPolicy(DFPolicy):
         return flow_matching_loss(lambda x, t: self(current, goal, x, t), actions, mask, generator)
 
     @torch.no_grad()
-    def sample(self, current, goal, steps=None, n_steps=10, lag=0, generator=None):
+    def sample(self, current, goal, steps=None, n_steps=10, lag=0, generator=None, initial_noise=None):
         return sample_flow(lambda x, t: self(current, goal, x, t), len(current), steps or self.cfg.horizon,
-                           self.cfg.action_dim, current.device, n_steps, lag, generator)
+                           self.cfg.action_dim, current.device, n_steps, lag, generator, initial_noise)
 
     def interface(self):
         return dict(goal_features=GOAL_FEATURES, normalization='shared_train_latent_mean_std',

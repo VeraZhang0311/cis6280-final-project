@@ -276,6 +276,35 @@ class GoalPolicyTests(unittest.TestCase):
         self.assertFalse(any(name.startswith(('encoder.', 'projector.', 'predictor.'))
                              for name, _ in model.named_parameters()))
 
+    def test_sampling_can_replay_explicit_initial_noise_without_rng_state(self):
+        from assignment.training.training.goal_policy import GoalDFPolicy
+        model, _ = GoalDFPolicy.from_official(self.official)
+        current, goal, _, _ = self.data().batch_at([1, 20], [1, 16])
+        shape = (2, model.cfg.horizon, model.cfg.action_dim)
+        noise = torch.randn(shape, generator=torch.Generator().manual_seed(6280))
+        first = model.sample(current, goal, n_steps=2, initial_noise=noise,
+                             generator=torch.Generator().manual_seed(1))
+        second = model.sample(current, goal, n_steps=2, initial_noise=noise,
+                              generator=torch.Generator().manual_seed(999))
+        self.assertTrue(torch.equal(first, second))
+        self.assertTrue(torch.equal(noise, noise.clone()))
+        changed = model.sample(current, goal, n_steps=2, initial_noise=noise+0.01)
+        self.assertFalse(torch.equal(first, changed))
+
+    def test_sampling_rejects_invalid_replay_noise(self):
+        from assignment.training.training.goal_policy import GoalDFPolicy
+        model, _ = GoalDFPolicy.from_official(self.official)
+        current, goal, _, _ = self.data().batch_at([1], [1])
+        with self.assertRaisesRegex(ValueError, 'initial_noise'):
+            model.sample(current, goal, n_steps=1, initial_noise=torch.zeros(1, 15, model.cfg.action_dim))
+        with self.assertRaisesRegex(ValueError, 'initial_noise'):
+            model.sample(current, goal, n_steps=1,
+                         initial_noise=torch.zeros(1, 16, model.cfg.action_dim, dtype=torch.float64))
+        invalid = torch.zeros(1, 16, model.cfg.action_dim)
+        invalid[0, 0, 0] = float('nan')
+        with self.assertRaisesRegex(ValueError, 'initial_noise'):
+            model.sample(current, goal, n_steps=1, initial_noise=invalid)
+
     def test_checkpoint_is_typed_roundtrips_and_rejects_wrong_loaders(self):
         from assignment.training.training.goal_policy import GoalDFPolicy, load_goal_policy, save_goal_policy
         from assignment.training.training.policy import load_policy
