@@ -39,6 +39,10 @@ RISK_WEIGHTS = {mode: spec[0] for mode, spec in RISK_MODES.items()}
 FINAL_GATED_RISK = frozenset(mode for mode, spec in RISK_MODES.items() if spec[1] == 'final')
 RISK_PROBE_SLOT = {mode: spec[2] for mode, spec in RISK_MODES.items()}
 CANDIDATES.update({mode: 32 for mode in RISK_WEIGHTS})
+# v3 distilled actor alone (no WM, like A1): one sample per decision, first block executed. The actor
+# also sees its last three executed blocks. mode -> sampling init ('random' Gaussian or fixed 'zero').
+DISTILL_MODES = {'D1-RANDOM': 'random', 'D1-ZERO': 'zero'}
+CANDIDATES.update({mode: 1 for mode in DISTILL_MODES})
 MODES = tuple(CANDIDATES)
 TRAJECTORY_SPECS = {
     'A4-16-RUIMING': ('block16', .25),

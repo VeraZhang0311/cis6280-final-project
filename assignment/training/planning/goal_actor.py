@@ -11,8 +11,8 @@ from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, FINAL_GATED_RISK, MODES, ORACLE_MODES, PLANNING_HORIZONS,
-    RISK_WEIGHTS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, DISTILL_MODES, FINAL_GATED_RISK, MODES, ORACLE_MODES,
+    PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 SWITCH_TAU = .25
@@ -248,7 +248,11 @@ class GoalActorAgent:
             raise ValueError(f'mode must be one of {MODES}')
         self.device = torch.device(device)
         self.mode = mode
-        self.policy, self.info = load_goal_policy(policy_path, self.device)
+        if mode in DISTILL_MODES:
+            from assignment.training.training.distill_policy import load_v3_policy
+            self.policy, self.info = load_v3_policy(policy_path, self.device)
+        else:
+            self.policy, self.info = load_goal_policy(policy_path, self.device)
         if mode.startswith('A4-'):
             validate_a4_checkpoint(self.info, a4_cumulative_step)
         if mode.startswith('A5-'):
@@ -337,6 +341,7 @@ class GoalActorAgent:
         if seed is not None:
             self.generator.manual_seed(int(seed))
         self.frames, self.executed, self.index = [], [], 0
+        self.history = []  # v3 only: normalized executed blocks of the last three decisions, oldest first
         self.hold_streak, self.hold_exit_streak, self.hold_latched = 0, 0, False
         self.goals = self.gap = self.thresholds = self.last_trace = None
         self.decision = 0
@@ -463,7 +468,17 @@ class GoalActorAgent:
         self._sync()
         policy_start = time.perf_counter()
         with self._autocast():
-            blocks = self.policy.sample(current, goal, steps=HORIZON, n_steps=10, lag=0, generator=self.generator)
+            if self.mode in DISTILL_MODES:
+                from assignment.training.training.distill_policy import HISTORY
+                width = STRIDE*RAW_ACTION_DIM
+                missing = HISTORY-len(self.history)
+                history = torch.stack([torch.zeros(width, device=self.device)]*missing+self.history)
+                valid = torch.tensor([False]*missing+[True]*len(self.history), device=self.device)
+                blocks = self.policy.sample(current, goal, history[None].expand(n, -1, -1), valid[None].expand(n, -1),
+                                            init=DISTILL_MODES[self.mode], steps=HORIZON, n_steps=10,
+                                            generator=self.generator)
+            else:
+                blocks = self.policy.sample(current, goal, steps=HORIZON, n_steps=10, lag=0, generator=self.generator)
         self._sync()
         policy_end = time.perf_counter()
         if blocks.shape != (n, HORIZON, STRIDE*RAW_ACTION_DIM) or not torch.isfinite(blocks).all():
@@ -473,7 +488,7 @@ class GoalActorAgent:
         normalized = (raw-self.a_mean)/self.a_std
         calls = dict(encoder=1, policy=1, policy_velocity=10, action_encoder=0, wm_rollout=0, predictor=0)
         predictor_s = 0.
-        if self.mode == 'A1':
+        if self.mode == 'A1' or self.mode in DISTILL_MODES:
             selected = 0
             choice = dict(selected_candidate=0, selection_rule='direct', selection_cost=None,
                           candidate_min_distance=None, candidate_nearest_block=None,
@@ -516,6 +531,9 @@ class GoalActorAgent:
         block = raw[selected, 0].reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
         if self.encoder.cfg.context > 1:
             self.executed = (self.executed+[normalized[selected, 0].clone()])[-(self.encoder.cfg.context-1):]
+        if self.mode in DISTILL_MODES:
+            from assignment.training.training.distill_policy import HISTORY
+            self.history = (self.history+[normalized[selected, 0].float().clone()])[-HISTORY:]
         for key, count in calls.items():
             self.total_calls[key] += count
         self.last_trace = dict(

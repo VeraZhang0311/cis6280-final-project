@@ -13,8 +13,8 @@ import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, PLANNING_HORIZONS, RISK_MODES, RISK_PROBE_SLOT, RISK_WEIGHTS,
-    TRAJECTORY_SPECS,
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, DISTILL_MODES, MODES, PLANNING_HORIZONS, RISK_MODES, RISK_PROBE_SLOT,
+    RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 _agents = {}
@@ -178,8 +178,8 @@ def run_episode(job):
                 frames.append(video_frame(np.concatenate(list(env.env.render()), axis=1), goals, agent.index,
                                            job['mode'], job['scene'], job['sample_seed'], step, count, peak))
         calls = dict(agent.total_calls)
-        if job['mode'] == 'A1' and calls['predictor'] != 0:
-            raise AssertionError('A1 must never call the WM predictor')
+        if (job['mode'] == 'A1' or job['mode'] in DISTILL_MODES) and calls['predictor'] != 0:
+            raise AssertionError(f"{job['mode']} must never call the WM predictor")
         with (folder/'counts.jsonl').open('w', encoding='utf-8') as stream:
             for row in counts:
                 stream.write(json.dumps(row)+'\n')
@@ -295,6 +295,7 @@ def paired_comparisons(results, draws=2000):
     pairs += [(mode, 'A4-32') for mode in RISK_WEIGHTS]
     pairs += [('A4-32-RISK4', 'A4-32-RISK1'), ('A4-32-RISK16', 'A4-32-RISK4')]
     pairs += [('A4-32-FRISK16', 'A4-32-FRISK4'), ('A4-32-FRISK4-V2', 'A4-32-FRISK4')]
+    pairs += [('D1-ZERO', 'D1-RANDOM')]
     for left, right in dict.fromkeys(pairs):
         if left not in results or right not in results:
             continue
@@ -479,6 +480,9 @@ def main(argv=None):
     for slot, flag, value in (('v1', '--risk-probe', args.risk_probe), ('v2', '--risk-probe-v2', args.risk_probe_v2)):
         if any(RISK_PROBE_SLOT.get(mode) == slot for mode in args.groups) != (value is not None):
             parser.error(f'{flag} is required by and only valid with risk groups that use probe {slot}')
+    distill = all(mode in DISTILL_MODES for mode in args.groups)
+    if any(mode in DISTILL_MODES for mode in args.groups) and not distill:
+        parser.error('Run v3 D groups separately: they load a v3 actor checkpoint')
     if args.reference_run and not (a5 or all(mode.startswith('A4-') for mode in args.groups)):
         parser.error('Reference reuse requires only A4 groups or only A5 groups')
     scenes = scene_list(args)
@@ -505,7 +509,11 @@ def main(argv=None):
     from assignment.training.training.jepa import amp_dtype
     from assignment.training.training.train_goal_policy import code_identity, sha256
     import torch
-    policy, training_info = load_goal_policy(args.policy)
+    if distill:
+        from assignment.training.training.distill_policy import load_v3_policy
+        policy, training_info = load_v3_policy(args.policy)
+    else:
+        policy, training_info = load_goal_policy(args.policy)
     if any(mode.startswith('A4-') for mode in args.groups):
         validate_a4_checkpoint(training_info, args.a4_cumulative_step)
     wm_info = None
@@ -560,6 +568,10 @@ def main(argv=None):
                                             'ORACLE branches for the same 32 candidates and save per-block real '
                                             'latents, distances, tower counts, WM predictions and actions to '
                                             'branches.npz'),
+                                distill_modes=DISTILL_MODES,
+                                D1=('v3 distilled actor alone, no WM: one sample per decision from Gaussian noise '
+                                    '(D1-RANDOM) or a fixed zero tensor (D1-ZERO), first block executed; the actor '
+                                    'also sees its last three executed blocks (clipped, renormalized)'),
                                 risk_weights=RISK_WEIGHTS, risk_modes=RISK_MODES,
                                 RISK=('A4-32-RISK<w>: minimum WM distance over blocks 1..16 divided by the active '
                                       'reference gap, plus w x the maximum drop-risk probe probability over '

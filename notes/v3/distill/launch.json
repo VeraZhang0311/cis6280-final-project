@@ -1,0 +1,71 @@
+{
+  "schema": "v3-distill-launch-v1",
+  "status": "training running; evaluation queued",
+  "branch": "tianzi/v3.0-distillation",
+  "base_commit": "68fca89",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree: tree 909f621f for the unit tests and the training smoke, d34bf75b for the full test suite and the training run, ddb62b6a (adds the evaluation launcher and plan, no training change) for the evaluation smoke and the queued evaluation; assets/sharpa symlinked to the main checkout",
+  "runtime_python": "/mnt/projects/ll/tianzizh/hoi_data_pipeline_runtime_20261029/bin/python",
+  "data": {
+    "derived": "/mnt/projects/ll/tianzizh/cis6280-v2-actor-20261104/dataset/derived",
+    "cache": "jepa-cache-4cube-20k (released index + actions)",
+    "latents": "latents-smwm-c3",
+    "filter": "split, sigma <= 0.04, placed == 4",
+    "counts": {
+      "train_episodes": 3652,
+      "train_anchors": 1089606,
+      "val_episodes": 484,
+      "val_anchors": 144805
+    },
+    "index_breakdown": "train split: 3,682 full_stack + 26 partial_stack episodes placed 4 boxes; 3,652 of them have sigma <= 0.04 (val: 484)"
+  },
+  "encoder": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+  "unit_tests": "98/98 on a GRASP batch CPU node on tree d34bf75b: test_distill_policy (8), test_goal_policy, test_goal_actor, test_drop_risk, test_oracle, test_score_screen, test_onpolicy_a5",
+  "training_smoke": {
+    "id": "1583306",
+    "state": "COMPLETED 0:0 in 00:03:01 on ll-l40-0",
+    "scope": "300 steps, eval every 100, no W&B",
+    "output": "checkpoints/v3-distill-smoke",
+    "checks": "3,652 train / 484 val episodes; 39,754,877 parameters; about 11 steps/s at batch 1,024; val at step 300: FM loss 1.142, sampled-action MSE all blocks random 1.191 / zero 0.301"
+  },
+  "training_job": {
+    "id": "1583322",
+    "resources": "liu-compute, ll-med, gpu:l40:1, 8 CPUs, 48G, 1-00:00:00, requeue, open-mode append",
+    "command": "sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 --open-mode=append --export=ALL,TASK_ROOT=<workspace>,RUN_NAME=v3-distill-s0,STEPS=60000,WANDB_PROJECT=6280_actor,WANDB_ENTITY=<entity> scripts/train_distill_actor.sbatch",
+    "output": "checkpoints/v3-distill-s0",
+    "log": "logs/train-1583322.log",
+    "wandb": "6280_actor run v3-distill-s0",
+    "recipe": "60,000 steps, batch 1,024 (microbatch 256), AdamW (0.9, 0.95) wd 0.01, LR 3e-4, warmup 2,000, cosine, clip 1, EMA 0.999, seed 0; eval every 2,000 on 1,024 val anchors; final-step EMA"
+  },
+  "evaluation_smoke": {
+    "id": "1583330",
+    "state": "COMPLETED on a batch CPU node",
+    "scope": "smoke checkpoint, scene 100035, sample seed 0, 100 control steps, D1-RANDOM and D1-ZERO, CPU",
+    "output": "outputs/planning/v3/distill-smoke",
+    "checks": "both groups wrote episode.json, steps.jsonl, counts.jsonl and video; no traceback"
+  },
+  "evaluation_job": {
+    "id": "1583333",
+    "dependency": "afterok:1583322",
+    "plan": "notes/v3/distill/eval-plan.json",
+    "resources": "liu-compute, ll-med, gpu:l40:1, 20 CPUs, 64G, requeue",
+    "policy": "checkpoints/v3-distill-s0/policy.pt",
+    "output": "outputs/planning/v3/distill",
+    "log": "logs/eval-1583333.log",
+    "scope": "D1-RANDOM and D1-ZERO, 20 development scenes x sample seeds 0/2/3/4/5/6 (240 episodes)"
+  },
+  "file_sha256": {
+    "assignment/training/training/distill_policy.py": "dc29b6d562e1b8b9f5a27b6378c9727a7dfd6cb56ad30bb1d60ee2ed74872056",
+    "assignment/training/training/train_distill_policy.py": "6ab8959ad2a0ee045c7016a8fdd981ecd0d921d05d2bd3dea38451c41286c0be",
+    "assignment/training/training/goal_policy.py": "339a967a7ad8b450abe54eae07509743fcab5d627929b1e050c65b04162c0882",
+    "assignment/training/planning/goal_actor.py": "8e25fb6ea9405fe5374dd3c98970992037963c74e02d4de4417bca5fc3b67e42",
+    "assignment/training/planning/evaluate_goal_actor.py": "82dc50f57eac5e2d90d7ce5ba8931aab230290dda68254b5f5b8c75f8ccf641d",
+    "assignment/training/planning/variants.py": "3912d526f9c143c723a54b266f8b903026bf3a47f10f5c9932be9ba1809c1f57",
+    "scripts/train_distill_actor.sbatch": "2172d86c57a9ab2dc1eeb2fbe360c5242ec9d35aa31d3e1c467d6785ffc85868",
+    "tests/test_distill_policy.py": "f3f8a4c52ebb723c2b0e06059cf059f612da9d46befacf9c2d8810e6741b7d1f",
+    "scripts/evaluate_distill.sbatch": "d9287a2087852adab9f19a3afb158411af70493800b7978ef3a5cd69d9f3e234",
+    "notes/v3/distill/eval-plan.json": "579b4a0c414257c1442f14db807edfc8b4b220f82c2ae4325f3305379cd59dff"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as deployed",
+  "note": "No results are claimed until training and evaluation complete."
+}

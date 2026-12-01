@@ -1,0 +1,29 @@
+{
+  "schema": "v3-distill-eval-plan-v1",
+  "purpose": "Closed-loop comparison of the v3 distilled actor's two sampling starts: D1-RANDOM (Gaussian noise) vs D1-ZERO (fixed zero tensor). Actor alone, no WM planner.",
+  "split": "val",
+  "scene_seeds": [100035, 100038, 100057, 100060, 100069, 100072, 100078, 100085, 100087, 100098, 100102, 100137, 100145, 100152, 100164, 100166, 100169, 100175, 100183, 100186],
+  "scene_source": "the 20 development scenes of notes/v2/drop-risk2/plan.json, so A-series results on the same scenes and seeds exist for context",
+  "sample_seeds": [0, 2, 3, 4, 5, 6],
+  "groups": ["D1-RANDOM", "D1-ZERO"],
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 4,
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa",
+      "use": "image encoder only; D1 never calls the predictor"
+    },
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+      "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+    },
+    "actor": {
+      "path": "checkpoints/v3-distill-s0/policy.pt",
+      "rule": "final-step EMA of Slurm 1583322 (60k steps); sha256 recorded in launch.json once training completes"
+    }
+  },
+  "primary": "D1-ZERO - D1-RANDOM in mean final boxes (scene bootstrap); secondary: peak boxes, success",
+  "context_not_paired_in_run": "A4-32 on the same scenes and seeds from notes/v2/drop-risk2 (Slurm 1581987): mean final 2.217, peak 2.958, success 33/120"
+}

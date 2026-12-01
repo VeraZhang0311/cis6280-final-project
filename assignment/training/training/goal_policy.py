@@ -154,7 +154,7 @@ class FutureGoalData:
             n = min(e['control_steps']//STRIDE, length-1)
             full = max(0, n-HORIZON+1)
             count = n if include_tail else full
-            if e['split'] == split and sigma <= MAX_SIGMA and count:
+            if self._eligible(e, split, sigma) and count:
                 anchors.append(np.arange(start, start+count, dtype=np.int64))
                 remaining.append(np.minimum(HORIZON, n-np.arange(count)))
                 selected.append(dict(episode_id=e['episode_id'], scene_seed=scene, start=start,
@@ -176,6 +176,11 @@ class FutureGoalData:
                 raise ValueError(f'Cache file size disagrees with metadata: {path}')
         self.z = np.memmap(latents/'latents.f16', np.float16, 'r', shape=(total, dim))
         self.actions = np.memmap(cache/'actions.f32', np.float32, 'r', shape=(total, STRIDE*RAW_ACTION_DIM))
+
+    @staticmethod
+    def _eligible(episode, split, sigma):
+        """Episode filter; subclasses may narrow it (v3 keeps only full four-box stacks)."""
+        return episode['split'] == split and sigma <= MAX_SIGMA
 
     def draw_indices(self, generator, batch):
         # CPU generator is independent of accelerator noise draws and microbatch size.

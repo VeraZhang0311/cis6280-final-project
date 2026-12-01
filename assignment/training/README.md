@@ -4,6 +4,24 @@ This directory contains the five-stage pipeline that produced the checkpoints us
 
 All commands below should be run from the repository root after setting up the local environment (`bash scripts/setup.sh`, `source .venv/bin/activate`, and `export MUJOCO_GL=egl`).
 
+### v3: history goal actor distilled from full-stack teacher episodes
+
+[`distill_policy.py`](training/distill_policy.py) and
+[`train_distill_policy.py`](training/train_distill_policy.py) train a goal actor from scratch.
+
+- **Condition:** `[z, g-z, z*(g-z)]` plus the three previously executed action blocks.
+- **Data:** only the low-noise teacher episodes that placed all four boxes (3,652 train).
+- **Noise:** Gaussian flow-matching noise in training.
+- **Sampling:** from noise (`D1-RANDOM`) or from a zero tensor (`D1-ZERO`).
+
+Design, recipe and launch details are in [notes/v3/distill](../../notes/v3/distill/README.md).
+
+```bash
+python -m assignment.training.training.train_distill_policy \
+  --cache dataset/derived/jepa-cache-4cube-20k --latents dataset/derived/latents-smwm-c3 \
+  --encoder checkpoints/jepa/smwm-c3/model.pt --out checkpoints/v3-distill-s0
+```
+
 ### v2: Offline goal-conditioned actor finetuning
 
 The training part of `notes/v2/DESIGN_2.0.md` is implemented in
