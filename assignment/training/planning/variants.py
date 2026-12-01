@@ -23,6 +23,11 @@ CANDIDATES.update({mode: 32 for mode in ORACLE_MODES})
 BRANCH_LOG_MODE = 'A4-32-BRANCH-LOG'
 CANDIDATES[BRANCH_LOG_MODE] = 32
 BRANCH_MODES = ORACLE_MODES+(BRANCH_LOG_MODE,)
+# Learned drop-risk scores screened offline in notes/v2/score-screen: the A4-32 minimum distance,
+# normalized by the active goal's reference gap, plus w x the probe's maximum drop probability over
+# imagined blocks 4/8/12/16 (assignment/training/planning/drop_risk.py).
+RISK_WEIGHTS = {'A4-32-RISK1': 1., 'A4-32-RISK4': 4., 'A4-32-RISK16': 16.}
+CANDIDATES.update({mode: 32 for mode in RISK_WEIGHTS})
 MODES = tuple(CANDIDATES)
 TRAJECTORY_SPECS = {
     'A4-16-RUIMING': ('block16', .25),

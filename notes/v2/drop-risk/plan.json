@@ -1,0 +1,63 @@
+{
+  "schema": "v2-drop-risk-closed-loop-v1",
+  "branch": "tianzi/v2.0-integration",
+  "base_commit": "4447e94",
+  "purpose": "Closed-loop check of the learned drop-risk score that beat A4-32's min under WM distances in the offline score screen (notes/v2/score-screen)",
+  "scene_seeds": [
+    100035, 100038, 100057, 100060, 100069,
+    100072, 100078, 100085, 100087, 100098,
+    100102, 100137, 100145, 100152, 100164,
+    100166, 100169, 100175, 100183, 100186
+  ],
+  "sample_seeds": [0, 2, 3, 4, 5, 6],
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+    },
+    "goal_actor": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-eval120k-20261104/checkpoints/goal-actor-a4-120k-ema.pt",
+      "sha256": "755e95f0fac13fd8990436432986584ce0f8977a23eb5c8d946546fb55477ce3"
+    },
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+      "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+    },
+    "risk_probe": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v2-drop-risk-20261201-01/checkpoints/drop-risk-probe-v1.pt",
+      "sha256": "8a83935381633a9d03111a349ea7499ecd921758f278e39456228a0562fd4164",
+      "trained_by": "Slurm 1581335: notes/v2/score-screen/screen_scores.py --probe --save-probe on the score-screen branch-log (Slurm 1580531), fit split only",
+      "offline_heldout": {
+        "block_auc_real": 0.962,
+        "block_auc_imagined": 0.841,
+        "candidate_drop_auc_real": 0.967,
+        "candidate_drop_auc_imagined": 0.893,
+        "wm_regret_min": 0.186,
+        "wm_regret_min_plus_4risk": 0.157,
+        "wm_regret_difference_ci95": [-0.066, -0.004]
+      }
+    }
+  },
+  "groups": ["A4-32", "A4-32-RISK1", "A4-32-RISK4", "A4-32-RISK16"],
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 4,
+  "expected_episodes": 480,
+  "score": "min over imagined blocks 1..16 of the squared WM distance to the active goal, divided by the active reference gap, plus w x the probe's maximum drop probability over imagined blocks 4/8/12/16; earliest tie; everything else as A4-32",
+  "weights": {
+    "A4-32-RISK4": "primary; chosen on the fit scenes offline",
+    "A4-32-RISK1": "secondary; smaller departure from A4-32",
+    "A4-32-RISK16": "secondary; risk-dominant end, tests whether the planner turns passive"
+  },
+  "primary": "A4-32-RISK4 minus A4-32 in mean final boxes over the 120 paired episodes; scene bootstrap after averaging each scene's six seeds",
+  "secondary": [
+    "peak boxes, official success, four-box retention and peak-to-final loss for every risk group against A4-32",
+    "share of decisions where the risk term changed the A4-32 pick, and mean decision time",
+    "the sample-seed 0/2/3 subset, for comparison with earlier development runs"
+  ],
+  "checks": [
+    "A4-32 on sample seeds 0/2/3 reproduces the oracle run's A4-32 peak/final/success for every episode",
+    "every logged risk-mode decision records the A4-32 min candidate, so pick changes are counted from steps.jsonl"
+  ],
+  "scope": "development-scene evidence with three weights; a positive primary result justifies a reserved-scene run, not a generalization claim"
+}

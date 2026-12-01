@@ -13,7 +13,7 @@ import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 _agents = {}
@@ -43,14 +43,16 @@ def init_worker(counter, gpus, device):
 
 def make_agent(job):
     key = (job['mode'], job['policy'], job['world_model'], job['device'],
-           job.get('a4_cumulative_step', 150000), job.get('wm_selection'), job.get('wm_evaluation_receipt'))
+           job.get('a4_cumulative_step', 150000), job.get('wm_selection'), job.get('wm_evaluation_receipt'),
+           job.get('risk_probe'))
     if key not in _agents:
         _agents.clear()
         from assignment.training.planning.goal_actor import GoalActorAgent
         _agents[key] = GoalActorAgent(job['policy'], job['device'], mode=job['mode'], world_model=job['world_model'],
                                      a4_cumulative_step=job.get('a4_cumulative_step', 150000),
                                      wm_selection=job.get('wm_selection'),
-                                     wm_evaluation_receipt=job.get('wm_evaluation_receipt'))
+                                     wm_evaluation_receipt=job.get('wm_evaluation_receipt'),
+                                     risk_probe=job.get('risk_probe'))
     return _agents[key]
 
 
@@ -289,6 +291,8 @@ def paired_comparisons(results, draws=2000):
     pairs += [('A4-16-RUIMING', 'A4-16'), ('A4-32-T1', 'A4-16-RUIMING')]
     pairs += [('A4-32-ORACLE-LATENT', 'A4-32'), ('A4-32-ORACLE-TASK', 'A4-32'),
               ('A4-32-ORACLE-TASK', 'A4-32-ORACLE-LATENT')]
+    pairs += [(mode, 'A4-32') for mode in RISK_WEIGHTS]
+    pairs += [('A4-32-RISK4', 'A4-32-RISK1'), ('A4-32-RISK16', 'A4-32-RISK4')]
     for left, right in dict.fromkeys(pairs):
         if left not in results or right not in results:
             continue
@@ -410,6 +414,20 @@ def load_a4_reference(folder, current, wm_info):
     return rows, dict(path=str(folder.resolve()), manifest_sha256=sha256(folder/'run.json'), episode_sha256=hashes)
 
 
+def episode_jobs(args, mode, scenes):
+    """One job per (sample seed, scene); only risk modes receive the drop-risk probe."""
+    return [dict(mode=mode, policy=str(args.policy.resolve()), world_model=str(args.world_model.resolve()),
+                 a4_cumulative_step=args.a4_cumulative_step,
+                 wm_selection=str(args.wm_selection.resolve()) if args.wm_selection else None,
+                 wm_evaluation_receipt=(str(args.wm_evaluation_receipt.resolve())
+                                        if args.wm_evaluation_receipt else None),
+                 risk_probe=str(args.risk_probe.resolve()) if mode in RISK_WEIGHTS else None,
+                 goals=str(args.goals.resolve()), device=args.device, scene=scene, sample_seed=sample,
+                 target=4, horizon=args.horizon, video=i < args.videos, resume=args.resume,
+                 folder=str((args.out/mode/'episodes'/f'scene-{scene}.sample-{sample}').resolve()))
+            for sample in args.sample_seeds for i, scene in enumerate(scenes)]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--policy', type=Path, required=True, help='One locked goal actor for every group')
@@ -428,6 +446,7 @@ def main(argv=None):
     parser.add_argument('--wm-selection', type=Path, help='A5 completed shared WM selection.json receipt')
     parser.add_argument('--wm-evaluation-receipt', type=Path,
                         help='Explicit user-requested intermediate WM identity; leaves original selection unchanged')
+    parser.add_argument('--risk-probe', type=Path, help='Drop-risk probe checkpoint for the A4-32-RISK* groups')
     parser.add_argument('--sample-seeds', type=int, nargs='+', default=[0, 2, 3])
     parser.add_argument('--split', choices=('train', 'val', 'test'), default='val')
     parser.add_argument('--out', type=Path, required=True)
@@ -447,6 +466,8 @@ def main(argv=None):
         parser.error('A5 requires --wm-selection')
     if args.wm_evaluation_receipt and not a5:
         parser.error('--wm-evaluation-receipt requires only A5 groups')
+    if any(mode in RISK_WEIGHTS for mode in args.groups) != (args.risk_probe is not None):
+        parser.error('--risk-probe is required by and only valid with A4-32-RISK* groups')
     if args.reference_run and not (a5 or all(mode.startswith('A4-') for mode in args.groups)):
         parser.error('Reference reuse requires only A4 groups or only A5 groups')
     scenes = scene_list(args)
@@ -528,6 +549,11 @@ def main(argv=None):
                                             'ORACLE branches for the same 32 candidates and save per-block real '
                                             'latents, distances, tower counts, WM predictions and actions to '
                                             'branches.npz'),
+                                risk_weights=RISK_WEIGHTS,
+                                RISK=('A4-32-RISK<w>: minimum WM distance over blocks 1..16 divided by the active '
+                                      'reference gap, plus w x the maximum drop-risk probe probability over '
+                                      'imagined blocks 4/8/12/16 (probe input: float16 latent minus the active goal '
+                                      'and minus the current observation latent); earliest tie'),
                                 oracle_timing='decision time includes simulator branches; not comparable to A4-32',
                                 tie_break='earliest candidate', decision_timing='CUDA synchronized; excludes reset/render/video',
                                 call_units='encoder batches; policy sample calls / velocity forwards; predictor autoregressive steps'),
@@ -536,6 +562,11 @@ def main(argv=None):
                                  gpu=torch.cuda.get_device_name(gpus[0]) if args.device == 'cuda' else None,
                                  dtype=str(amp_dtype()) if args.device == 'cuda' else 'torch.float32',
                                  versions={name: version(name) for name in ('torch', 'numpy', 'mujoco', 'imageio')}))
+    if args.risk_probe:
+        from assignment.training.planning.drop_risk import load_probe
+        _, probe_meta = load_probe(args.risk_probe)
+        manifest['models']['risk_probe'] = dict(path=str(args.risk_probe.resolve()), sha256=sha256(args.risk_probe),
+                                                meta=probe_meta)
     if args.experiment_plan:
         plan = json.loads(args.experiment_plan.read_text(encoding='utf-8'))
         for key in ('scene_seeds', 'sample_seeds'):
@@ -544,7 +575,7 @@ def main(argv=None):
         if (not set(args.groups) <= set(plan['groups']) or args.horizon != plan['horizon']
                 or args.workers != plan['workers'] or args.videos != plan['videos']):
             raise ValueError('Frozen experiment groups/task/runtime differ')
-        for key in ('goal_actor', 'world_model', 'goals'):
+        for key in ('goal_actor', 'world_model', 'goals')+(('risk_probe',) if args.risk_probe else ()):
             if plan['models'][key]['sha256'] != manifest['models'][key]['sha256']:
                 raise ValueError(f'Frozen experiment has different {key}')
         manifest['experiment'] = dict(path=str(args.experiment_plan.resolve()),
@@ -585,15 +616,7 @@ def main(argv=None):
     with ProcessPoolExecutor(args.workers, mp_context=ctx, initializer=init_worker,
                              initargs=(ctx.Value('i', 0), gpus, args.device)) as pool:
         for mode in args.groups:
-            jobs = [dict(mode=mode, policy=str(args.policy.resolve()), world_model=str(args.world_model.resolve()),
-                         a4_cumulative_step=args.a4_cumulative_step,
-                         wm_selection=str(args.wm_selection.resolve()) if args.wm_selection else None,
-                         wm_evaluation_receipt=(str(args.wm_evaluation_receipt.resolve())
-                                                if args.wm_evaluation_receipt else None),
-                         goals=str(args.goals.resolve()), device=args.device, scene=scene, sample_seed=sample,
-                         target=4, horizon=args.horizon, video=i < args.videos, resume=args.resume,
-                         folder=str((args.out/mode/'episodes'/f'scene-{scene}.sample-{sample}').resolve()))
-                    for sample in args.sample_seeds for i, scene in enumerate(scenes)]
+            jobs = episode_jobs(args, mode, scenes)
             results[mode] = []
             for result in pool.map(run_episode, jobs):
                 results[mode].append(result)

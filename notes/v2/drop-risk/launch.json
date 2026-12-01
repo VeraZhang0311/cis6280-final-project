@@ -1,0 +1,74 @@
+{
+  "schema": "v2-drop-risk-launch-v1",
+  "status": "complete: 480/480 episodes; primary result negative (see RESULTS.md)",
+  "branch": "tianzi/v2.0-integration",
+  "base_commit": "4447e94",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v2-drop-risk-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree, tree 4659a592871fc400ec1da8707e28c06ea27bc46b; assets/sharpa symlinked to the main checkout; tests/test_drop_risk.py then replaced by the committed version (a looser sanity bound in one test; tests are outside the code identity); plan.json uploaded after the probe was trained; evaluate_goal_actor.py and tests/test_drop_risk.py replaced after the first attempt (see first_attempt)",
+  "runtime_python": "/mnt/projects/ll/tianzizh/hoi_data_pipeline_runtime_20261029/bin/python (torch 2.11.0+cu128, mujoco 3.15.0, numpy 2.5.1)",
+  "plan": "notes/v2/drop-risk/plan.json",
+  "unit_tests": "83/83 on the GRASP login node (CPU) after the first-attempt fix: test_drop_risk (8 new), test_score_screen, test_oracle, test_goal_actor, test_goal_policy, test_onpolicy_a5",
+  "probe_training": {
+    "job": "1581335",
+    "partition": "batch (CPU, 16 cores)",
+    "state": "COMPLETED 0:0 in 00:02:11",
+    "command": "notes/v2/score-screen/screen_scores.py <score-screen workspace>/outputs/planning/v2/branch-log --plan notes/v2/score-screen/plan.json --out outputs/planning/v2/score-screen-probe-v1 --probe --save-probe checkpoints/drop-risk-probe-v1.pt",
+    "checkpoint": "checkpoints/drop-risk-probe-v1.pt",
+    "checkpoint_sha256": "8a83935381633a9d03111a349ea7499ecd921758f278e39456228a0562fd4164",
+    "reproduced": "heldout AUCs and every screen table equal the earlier probe screen (Slurm 1581320) to three decimals"
+  },
+  "first_attempt": {
+    "smoke_job": "1581338 (liu-compute, gpu:l40:1): FAILED 1:0 after 7 s, 'risk_probe is only used by risk modes'",
+    "cause": "evaluate_goal_actor.py passed --risk-probe to every group's jobs, so the A4-32 agent refused it; no episode ran",
+    "full_job": "1581339 (afterok on the smoke): never started (DependencyNeverSatisfied), cancelled",
+    "fix": "job construction moved to episode_jobs(), which gives the probe only to modes in RISK_WEIGHTS; new test test_evaluator_jobs_build_agents_for_a4_32_and_risk_groups builds both agents through episode_jobs and make_agent; 83/83 unit tests on the GRASP login node",
+    "deploy": "the two changed files were copied into the workspace in place (LF hashes below); the failed smoke output was renamed outputs/planning/v2/drop-risk-smoke.failed-1581338; the full output folder did not exist"
+  },
+  "smoke_job": {
+    "id": "1581569",
+    "scope": "first plan scene (100035), sample seed 0, 100 control steps, groups A4-32 and A4-32-RISK4, one worker, --device cpu",
+    "resources": "batch partition, qos normal, 4 CPUs, 16G, 2:00:00, no requeue; logs/smoke-cpu.sbatch (CPU copy of the SMOKE=1 branch)",
+    "output": "outputs/planning/v2/drop-risk-smoke-cpu",
+    "state": "COMPLETED 0:0 in 00:05:31 on dj-2080ti-0; both groups ran 100 steps (20 decisions); RISK4 called the probe 20 times with rule min_plus_drop_risk and weight 4; risk 0 to 0.0008 with no box placed yet, so no pick differed from A4-32's min; manifest records the probe sha 8a839353...",
+    "why_cpu": "the GPU smoke waited 80 min for an L40; the CPU smoke runs now while the full job queues, and the full job is cancelled if the smoke shows a problem (it runs A4-32 first, about 30 min, before any risk group)"
+  },
+  "full_job": {
+    "id": "1581570",
+    "dependency": "none (the CPU smoke 1581569 passed while it queued)",
+    "submitted_local": "2026-11-30T21:00 cluster time",
+    "resources": "liu-compute, ll-med, gpu:l40:1, 20 CPUs, 64G, 1-00:00:00, requeue, open-mode append",
+    "log": "logs/full-1581570.log",
+    "started": "about 02:10 UTC on ll-l40-0; A4-32 120/120 in about 20 min",
+    "in_run_check": "after 23 RISK1 episodes: A4-32 seeds 0/2/3 equal the oracle-r3 A4-32 episodes in outcome and in every selected candidate (60/60); RISK1 changed the min pick in 21.3% of 7462 decisions",
+    "output": "outputs/planning/v2/drop-risk",
+    "episodes": "480 (4 groups x 20 scenes x sample seeds 0/2/3/4/5/6)",
+    "state": "COMPLETED 0:0 in 01:30:52 on ll-l40-0, one attempt (attempts.jsonl), 480 episodes, no tracebacks"
+  },
+  "file_sha256": {
+    "assignment/training/planning/drop_risk.py": "7f79a361ca10410c1fef5cce99dc27a58be699db241520f26bddf1e148c89173",
+    "assignment/training/planning/goal_actor.py": "8396d2716264661ece4b3c2e2cfd21ed4410464e03e53e9c5a87b88ac2e5f2ce",
+    "assignment/training/planning/evaluate_goal_actor.py": "5e628ee9bd17a68c59963278669e2b88719b9718ddddf0c9d2fbedc839fd5363",
+    "assignment/training/planning/variants.py": "90c98f42fb6c0c063b0de13ae8309c4e524b350dd042bdbf5220d8b003484b61",
+    "tests/test_drop_risk.py": "b64752988a845c2a416dddd8d01fd99ab0952979dfca856fcb030dca745101b7",
+    "notes/v2/score-screen/screen_scores.py": "c25637024c6caaa370ee36ff5b37269b63da7806ebe07685bbbbe9b636ef1d95",
+    "scripts/evaluate_drop_risk.sbatch": "843a4729769b4baa6a51ccb050a86cbbc2479ce380d475310634404b311cfa0e",
+    "notes/v2/drop-risk/plan.json": "33dae824fa5773270fbdc24ecb1273b5cc478c77c4b0540295d3fc10fe1dfa8c",
+    "notes/v2/drop-risk/report_drop_risk.py": "02d3105e11dedcbc19ebdfd8159e768d051038d3f389f75b610b145624fd8e22",
+    "notes/v2/drop-risk/diagnose_counts.py": "3fffd12cd5adb18c4f7a783fba38d5a97b30cf9f63368bebf20b610d68c9ac36"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as deployed",
+  "note": "Results come only from Slurm 1581570; the smoke runs are wiring checks.",
+  "report": {
+    "results": "notes/v2/drop-risk/RESULTS.md: tables generated on GRASP by report_drop_risk.py (--reference oracle-r3) plus the diagnostic tables and reading",
+    "report_command": "notes/v2/drop-risk/report_drop_risk.py outputs/planning/v2/drop-risk --reference /mnt/projects/ll/tianzizh/cis6280-v2-oracle-20261128-01/outputs/planning/v2/oracle-r3",
+    "diagnostic_command": "notes/v2/drop-risk/diagnose_counts.py outputs/planning/v2/drop-risk > DIAGNOSE.txt",
+    "evidence": {
+      "folder": "notes/v2/drop-risk/evidence",
+      "bundle": "drop-risk-evidence-480.tar.gz",
+      "bundle_sha256": "98c3bccd43a432ed19c6790afddd10e0a5555dc06f93096fcf8bc4227d2bbae8",
+      "bundle_bytes": 1521353,
+      "cluster_path": "/mnt/projects/ll/tianzizh/cis6280-v2-drop-risk-20261201-01/drop-risk-evidence-480.tar.gz",
+      "contents": "outputs/planning/v2/drop-risk: run.json, attempts.jsonl, summary.json, RESULTS.md, DIAGNOSE.txt, the four group summary.json and the 480 episode.json records; logs/full-1581570.log (490 members). steps.jsonl (224 MB), counts.jsonl and videos remain on GRASP."
+    }
+  }
+}

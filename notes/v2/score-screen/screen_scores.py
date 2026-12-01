@@ -13,8 +13,12 @@ Run from the repository root with it on PYTHONPATH. The script lives outside ass
 so the collection job's recorded source snapshot stays the same when the analysis changes.
 
 Weights are chosen on the plan's fit scenes and reported on its heldout scenes.
+
+--probe also trains the learned drop-risk probe; --save-probe PATH writes it as the checkpoint the
+A4-32-RISK* planner modes load (assignment/training/planning/drop_risk.py).
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -194,7 +198,15 @@ def train_probe(features, labels, epochs=6, hidden=256, seed=0, batch=4096, min_
     def predict(values):
         with torch.no_grad():
             return torch.sigmoid(model(torch.as_tensor((values-mean)/std, dtype=torch.float32))[:, 0]).numpy()
+    # Kept for --save-probe: the planner's DropRiskProbe rebuilds the same model from these.
+    predict.model, predict.mean, predict.std, predict.hidden = model, mean, std, hidden
     return predict
+
+
+def save_probe(path, predict, meta):
+    """Checkpoint for assignment/training/planning/drop_risk.py (A4-32-RISK* planner modes)."""
+    from assignment.training.planning.drop_risk import save_probe as write
+    write(path, predict.model.state_dict(), predict.mean, predict.std, predict.hidden, meta)
 
 
 def candidate_risk(row, predict, source):
@@ -242,6 +254,7 @@ def probe_stage(rows):
         result[f'heldout_candidate_drop_auc_{source}'] = auc(scores, labels) if labels else None
     result['heldout_blocks'] = int(len(probe_examples(held)[1]))
     add_probe_scores(rows, predict)
+    result['_predict'] = predict
     return result
 
 
@@ -371,6 +384,7 @@ def main(argv=None):
     parser.add_argument('--plan', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--probe', action='store_true', help='Also train and screen the learned drop-risk probe')
+    parser.add_argument('--save-probe', type=Path, help='With --probe: write the trained probe checkpoint here')
     args = parser.parse_args(argv)
     plan = json.loads(args.plan.read_text(encoding='utf-8'))
     rows, episodes = load(args.folder, plan, probe=args.probe)
@@ -378,6 +392,16 @@ def main(argv=None):
         raise SystemExit('No BRANCH-LOG decisions found')
     check = sanity(rows)
     probe = probe_stage(rows) if args.probe else None
+    predict = probe.pop('_predict', None) if probe else None
+    if args.save_probe:
+        if predict is None:
+            raise SystemExit('--save-probe needs a trained probe')
+        args.save_probe.parent.mkdir(parents=True, exist_ok=True)
+        save_probe(args.save_probe, predict, dict(
+            trained_on='fit split real latents (blocks 4/8/12/16, executable candidates, decisions with >=1 box)',
+            branch_log=str(args.folder.resolve()), plan=str(args.plan.resolve()),
+            plan_sha256=hashlib.sha256(args.plan.read_bytes()).hexdigest(),
+            seed=0, epochs=6, hidden=predict.hidden, **probe))
     result = screen(rows)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out/'screen.json').write_text(json.dumps(dict(sanity=check, episodes=episodes, probe=probe, result=result),

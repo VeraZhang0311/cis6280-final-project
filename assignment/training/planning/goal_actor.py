@@ -11,7 +11,8 @@ from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, MODES, ORACLE_MODES, PLANNING_HORIZONS, RISK_WEIGHTS,
+    TRAJECTORY_SPECS,
 )
 
 SWITCH_TAU = .25
@@ -35,6 +36,8 @@ class Selection:
     arrival: torch.Tensor | None = None
     terminal: torch.Tensor | None = None
     retention: torch.Tensor | None = None
+    risk: torch.Tensor | None = None
+    risk_weight: float | None = None
     wrist_rms: torch.Tensor | None = None
     action_rms: torch.Tensor | None = None
     retention_rule: str | None = None
@@ -50,39 +53,46 @@ class Selection:
                 return None
             return tensor.detach().cpu().tolist()
         costs = self.cost.detach().cpu().tolist()
-        return dict(selected_candidate=self.best, candidate_min_distance=values(self.active_min),
-                    candidate_nearest_block=values(self.nearest_block),
-                    candidate_arrival_block=values(self.arrival),
-                    candidate_terminal_distance=values(self.terminal),
-                    candidate_retention_distance=values(self.retention),
-                    candidate_first_block_wrist_rms=values(self.wrist_rms),
-                    candidate_first_block_action_rms=values(self.action_rms),
-                    # Ineligible lookahead candidates have no selection cost, not JSON Infinity.
-                    selection_cost=[v if np.isfinite(v) else None for v in costs],
-                    q=values(self.q), r=values(self.r), eligible=values(self.eligible),
-                    arrival_time_weight=self.arrival_time_weight, terminal_weight=self.terminal_weight,
-                    retention_rule=self.retention_rule,
-                    lookahead_used=self.lookahead_used, fallback=self.fallback,
-                    selection_rule='active_first_lookahead' if self.lookahead_used else self.selection_rule)
+        trace = dict(selected_candidate=self.best, candidate_min_distance=values(self.active_min),
+                     candidate_nearest_block=values(self.nearest_block),
+                     candidate_arrival_block=values(self.arrival),
+                     candidate_terminal_distance=values(self.terminal),
+                     candidate_retention_distance=values(self.retention),
+                     candidate_first_block_wrist_rms=values(self.wrist_rms),
+                     candidate_first_block_action_rms=values(self.action_rms),
+                     # Ineligible lookahead candidates have no selection cost, not JSON Infinity.
+                     selection_cost=[v if np.isfinite(v) else None for v in costs],
+                     q=values(self.q), r=values(self.r), eligible=values(self.eligible),
+                     arrival_time_weight=self.arrival_time_weight, terminal_weight=self.terminal_weight,
+                     retention_rule=self.retention_rule,
+                     lookahead_used=self.lookahead_used, fallback=self.fallback,
+                     selection_rule='active_first_lookahead' if self.lookahead_used else self.selection_rule)
+        if self.risk is not None:
+            trace.update(candidate_drop_risk=values(self.risk), risk_weight=self.risk_weight,
+                         min_candidate=int(self.active_min.argmin()))
+        return trace
 
 
 def select_candidate(active_distances, mode, threshold, next_distances=None, next_threshold=None,
-                     hold_active=False, first_block_actions=None):
+                     hold_active=False, first_block_actions=None, drop_risk=None):
     """Pure selection over future distances; ties retain the earliest candidate.
 
     next_distances contains only each candidate's terminal distance to next goal.
     No observed state or real active index is changed here.
+    drop_risk [N] is the learned probe's drop probability, required by and only valid for risk modes.
     """
     original_mode = mode
     hold_modes = ('A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A4-32-T1-L4-HOLD')
     if hold_active and original_mode not in hold_modes:
         raise ValueError('hold_active is only valid for a hold mode')
+    if (drop_risk is not None) != (original_mode in RISK_WEIGHTS):
+        raise ValueError('drop_risk is required by and only valid for a risk mode')
     if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', *BRANCH_MODES):
         # Oracle modes log the unchanged A4-32 WM pick; the oracle choice is applied by the agent.
         # BRANCH-LOG executes that pick.
         mode = 'A2'
     horizon = PLANNING_HORIZONS.get(mode, HORIZON)
-    if mode not in ('A2', 'A3', *TRAJECTORY_SPECS, *PLANNING_HORIZONS):
+    if mode not in ('A2', 'A3', *TRAJECTORY_SPECS, *PLANNING_HORIZONS, *RISK_WEIGHTS):
         raise ValueError('Unknown candidate-selection mode')
     if (active_distances.ndim != 2 or active_distances.shape[1] != horizon
             or active_distances.shape[0] < 1 or not torch.isfinite(active_distances).all()
@@ -130,6 +140,17 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
                 selection.best = int(selection.cost.argmin())
                 selection.selection_rule = 'local_hold_first4_mean_fallback'
                 selection.fallback = 'no_safe_local_candidate'
+        return selection
+    if mode in RISK_WEIGHTS:
+        # Matches the offline screen: min distance in reference-gap units plus w x drop risk.
+        if (drop_risk.shape != minimum.shape or not torch.isfinite(drop_risk).all()
+                or (drop_risk < 0).any() or (drop_risk > 1).any()):
+            raise ValueError('Expected one drop probability in [0, 1] per candidate')
+        gap = threshold/SWITCH_TAU
+        selection.risk, selection.risk_weight = drop_risk, RISK_WEIGHTS[mode]
+        selection.cost = minimum/gap.clamp_min(SCORE_EPS)+RISK_WEIGHTS[mode]*drop_risk.float()
+        selection.best = int(selection.cost.argmin())
+        selection.selection_rule = 'min_plus_drop_risk'
         return selection
     if mode in PLANNING_HORIZONS:
         selection.cost = active_distances[:, -1]
@@ -212,7 +233,7 @@ class GoalActorAgent:
     """
 
     def __init__(self, policy_path, device='cuda', mode='A1', world_model=None, seed=0,
-                 a4_cumulative_step=150000, wm_selection=None, wm_evaluation_receipt=None):
+                 a4_cumulative_step=150000, wm_selection=None, wm_evaluation_receipt=None, risk_probe=None):
         if mode not in MODES:
             raise ValueError(f'mode must be one of {MODES}')
         self.device = torch.device(device)
@@ -234,6 +255,16 @@ class GoalActorAgent:
         if (self.encoder.cfg.dim != self.policy.cfg.latent_dim
                 or self.encoder.cfg.action_dim != self.policy.cfg.action_dim or self.encoder.cfg.proprio_dim):
             raise ValueError('World-model and goal actor dimensions/modalities disagree')
+        self.risk_probe = self.risk_probe_info = None
+        if mode in RISK_WEIGHTS:
+            if risk_probe is None:
+                raise ValueError('Risk modes require the trained drop-risk probe')
+            from assignment.training.planning.drop_risk import load_probe
+            self.risk_probe, self.risk_probe_info = load_probe(risk_probe, self.device)
+            if self.risk_probe.dim != self.encoder.cfg.dim:
+                raise ValueError('Drop-risk probe and world-model latent dimensions disagree')
+        elif risk_probe is not None:
+            raise ValueError('risk_probe is only used by risk modes')
         self.candidates = CANDIDATES[mode]
         self.planning_horizon = PLANNING_HORIZONS.get(mode, HORIZON)
         self.generate, self.execute, self.n_steps, self.lag = HORIZON, 1, 10, 0
@@ -305,6 +336,8 @@ class GoalActorAgent:
         self.branch_records = []
         if self.mode in BRANCH_MODES:
             self.total_calls.update(oracle_branches=0, oracle_control_steps=0, oracle_frames=0)
+        if self.mode in RISK_WEIGHTS:
+            self.total_calls['risk_probe'] = 0
         if encoded is not None:
             self.goals = encoded[1:]
             self.gap = (encoded[1:]-encoded[:-1]).square().sum(-1)
@@ -451,9 +484,13 @@ class GoalActorAgent:
             if self.mode == 'A3' and self.index+1 < len(self.goals):
                 next_distances = (imagined[:, -1].float()-self.goals[self.index+1]).square().sum(-1)
                 next_threshold = self.thresholds[self.index+1]
+            drop_risk = None
+            if self.mode in RISK_WEIGHTS:
+                drop_risk = self.risk_probe(imagined.float(), active, z)
+                calls['risk_probe'] = 1
             selection = select_candidate(distances, self.mode, self.thresholds[self.index],
                                          next_distances, next_threshold, hold_active=self.hold_latched,
-                                         first_block_actions=raw[:, 0])
+                                         first_block_actions=raw[:, 0], drop_risk=drop_risk)
             selected, choice = selection.best, selection.trace()
             calls.update(action_encoder=1, wm_rollout=1, predictor=self.planning_horizon)
             if self.mode in ORACLE_MODES:

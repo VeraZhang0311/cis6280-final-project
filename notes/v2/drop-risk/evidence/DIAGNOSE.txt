@@ -1,0 +1,11 @@
+Decisions by box count at decision time: share of decisions | pick changed | mean risk of min pick | box lost within the decision (per 100)
+  A4-32         0: 0.22 |   -  |   -   | 0.00   1: 0.34 |   -  |   -   | 0.09   2: 0.29 |   -  |   -   | 0.32   3: 0.14 |   -  |   -   | 1.07   4: 0.00 |   -  |   -   | 20.25
+  A4-32-RISK1   0: 0.22 | 0.29 | 0.074 | 0.00   1: 0.33 | 0.21 | 0.092 | 0.08   2: 0.29 | 0.16 | 0.056 | 0.19   3: 0.16 | 0.24 | 0.106 | 0.84   4: 0.00 | 0.68 | 0.521 | 13.79
+  A4-32-RISK4   0: 0.21 | 0.39 | 0.084 | 0.00   1: 0.38 | 0.32 | 0.113 | 0.04   2: 0.29 | 0.27 | 0.073 | 0.23   3: 0.12 | 0.36 | 0.117 | 0.86   4: 0.00 | 0.71 | 0.552 | 16.07
+  A4-32-RISK16  0: 0.22 | 0.48 | 0.079 | 0.00   1: 0.34 | 0.40 | 0.114 | 0.08   2: 0.31 | 0.39 | 0.103 | 0.18   3: 0.13 | 0.48 | 0.113 | 0.89   4: 0.00 | 0.78 | 0.506 | 6.00
+
+Box-loss events per episode (count decreases between control steps), and time to first reach k boxes
+  A4-32         loss events mean 2.19 (episodes with any 0.76) | 1: 116 eps, median step 294, 2: 108 eps, median step 624, 3: 84 eps, median step 991, 4: 47 eps, median step 1400
+  A4-32-RISK1   loss events mean 1.85 (episodes with any 0.68) | 1: 116 eps, median step 293, 2: 109 eps, median step 628, 3: 90 eps, median step 985, 4: 49 eps, median step 1380
+  A4-32-RISK4   loss events mean 1.57 (episodes with any 0.67) | 1: 116 eps, median step 292, 2: 100 eps, median step 625, 3: 74 eps, median step 994, 4: 34 eps, median step 1406
+  A4-32-RISK16  loss events mean 1.55 (episodes with any 0.67) | 1: 116 eps, median step 289, 2: 106 eps, median step 628, 3: 74 eps, median step 987, 4: 33 eps, median step 1386
