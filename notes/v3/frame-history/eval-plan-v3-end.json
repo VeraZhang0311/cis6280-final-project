@@ -1,0 +1,60 @@
+{
+  "schema": "v3fh-eval-plan-v1",
+  "purpose": "Closed loop of the step-1 v3 actor with D-32-END (32 samples ranked by the WM final latent, like the course baseline), to separate the actor from the score in the v3-FH comparison",
+  "split": "val",
+  "scene_seeds": [
+    100035,
+    100038,
+    100057,
+    100060,
+    100069,
+    100072,
+    100078,
+    100085,
+    100087,
+    100098,
+    100102,
+    100137,
+    100145,
+    100152,
+    100164,
+    100166,
+    100169,
+    100175,
+    100183,
+    100186
+  ],
+  "scene_source": "the 20 development scenes of notes/v3/d32/eval-plan.json",
+  "sample_seeds": [
+    0,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "groups": [
+    "D-32-END"
+  ],
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 4,
+  "output": "outputs/planning/v3/v3-end-dev",
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa",
+      "use": "encoder and predictor"
+    },
+    "goal_actor": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3-distill-s0/policy.pt",
+      "sha256": "81f8818deca5f0debfaf1a29ce79605547a8749f5a457318b3d44bb6f976f234",
+      "note": "step-1 teacher-only v3 actor, final-step EMA of Slurm 1583322"
+    },
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+      "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+    }
+  },
+  "primary": "D-32-END - D-32 and D-32-END - D1-RANDOM for the v3 actor, paired with Slurm 1584836 on the same scenes and seeds"
+}

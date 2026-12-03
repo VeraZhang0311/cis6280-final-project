@@ -13,8 +13,8 @@ import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, DISTILL_MODES, MODES, PLANNING_HORIZONS, RISK_MODES, RISK_PROBE_SLOT,
-    RISK_WEIGHTS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODES, BRANCH_MODES, CANDIDATES, DISTILL_DIRECT_MODES, DISTILL_MODES, MODES, PLANNING_HORIZONS,
+    RISK_MODES, RISK_PROBE_SLOT, RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 _agents = {}
@@ -87,7 +87,8 @@ def completed_episode(job):
     if any(result.get(key) != value for key, value in expected.items()):
         raise ValueError(f'Cached episode identity differs: {folder}')
     required = ['steps.jsonl', 'counts.jsonl']+(['video.mp4'] if job['video'] else [])
-    required += ['branches.npz'] if job['mode'] == BRANCH_LOG_MODE else []
+    required += ['branches.npz'] if job['mode'] in BRANCH_LOG_MODES else []
+    required += ['trajectory.npz'] if job.get('record') else []
     if (not 0 < result['steps'] <= job['horizon']
             or result.get('video') != ('video.mp4' if job['video'] else None)
             or any(not (folder/name).is_file() or (folder/name).stat().st_size == 0 for name in required)):
@@ -178,8 +179,15 @@ def run_episode(job):
                 frames.append(video_frame(np.concatenate(list(env.env.render()), axis=1), goals, agent.index,
                                            job['mode'], job['scene'], job['sample_seed'], step, count, peak))
         calls = dict(agent.total_calls)
-        if (job['mode'] == 'A1' or job['mode'] in DISTILL_MODES) and calls['predictor'] != 0:
+        if (job['mode'] == 'A1' or job['mode'] in DISTILL_DIRECT_MODES) and calls['predictor'] != 0:
             raise AssertionError(f"{job['mode']} must never call the WM predictor")
+        if job.get('record'):
+            # Self-imitation data in latent-cache layout; written before the episode.json marker.
+            latents, actions = agent.trajectory(np.concatenate(list(env.env.render()), axis=1), step)
+            temporary = folder/'trajectory.tmp.npz'
+            np.savez(temporary, latents=latents, actions=actions, executed_steps=step, success=success,
+                     final_boxes=count, peak_boxes=peak, scene_seed=job['scene'], sample_seed=job['sample_seed'])
+            temporary.replace(folder/'trajectory.npz')
         with (folder/'counts.jsonl').open('w', encoding='utf-8') as stream:
             for row in counts:
                 stream.write(json.dumps(row)+'\n')
@@ -204,7 +212,7 @@ def run_episode(job):
         if job['mode'] in BRANCH_MODES:
             from assignment.training.planning.oracle import episode_summary
             result['oracle'] = episode_summary(traces)
-        if job['mode'] == BRANCH_LOG_MODE:
+        if job['mode'] in BRANCH_LOG_MODES:
             from assignment.training.planning.oracle import save_branch_records
             result['branch_log'] = save_branch_records(folder/'branches.npz', agent.branch_records,
                                                        agent.goals.float().cpu().numpy(),
@@ -295,7 +303,8 @@ def paired_comparisons(results, draws=2000):
     pairs += [(mode, 'A4-32') for mode in RISK_WEIGHTS]
     pairs += [('A4-32-RISK4', 'A4-32-RISK1'), ('A4-32-RISK16', 'A4-32-RISK4')]
     pairs += [('A4-32-FRISK16', 'A4-32-FRISK4'), ('A4-32-FRISK4-V2', 'A4-32-FRISK4')]
-    pairs += [('D1-ZERO', 'D1-RANDOM')]
+    pairs += [('D1-ZERO', 'D1-RANDOM'), ('D-32', 'D1-RANDOM'), ('D-32-BRANCH-LOG', 'D1-RANDOM'),
+              ('D-32-BRANCH-LOG', 'D-32'), ('D-32-END', 'D1-RANDOM'), ('D-32-END', 'D-32')]
     for left, right in dict.fromkeys(pairs):
         if left not in results or right not in results:
             continue
@@ -431,7 +440,7 @@ def episode_jobs(args, mode, scenes):
                  wm_selection=str(args.wm_selection.resolve()) if args.wm_selection else None,
                  wm_evaluation_receipt=(str(args.wm_evaluation_receipt.resolve())
                                         if args.wm_evaluation_receipt else None),
-                 risk_probe=risk_probe_path(args, mode),
+                 risk_probe=risk_probe_path(args, mode), record=getattr(args, 'record_trajectories', False),
                  goals=str(args.goals.resolve()), device=args.device, scene=scene, sample_seed=sample,
                  target=4, horizon=args.horizon, video=i < args.videos, resume=args.resume,
                  folder=str((args.out/mode/'episodes'/f'scene-{scene}.sample-{sample}').resolve()))
@@ -467,6 +476,8 @@ def main(argv=None):
     parser.add_argument('--gpus', default='0', help='Logical GPU indices within inherited CUDA_VISIBLE_DEVICES')
     parser.add_argument('--device', choices=('cuda', 'cpu'), default='cuda')
     parser.add_argument('--videos', type=int, default=1, help='First N scenes per group, for each sample seed')
+    parser.add_argument('--record-trajectories', action='store_true',
+                        help='D groups only: save trajectory.npz (frame latents, raw executed blocks) per episode')
     args = parser.parse_args(argv)
     if args.reference_launch and not args.reference_run:
         parser.error('--reference-launch requires --reference-run')
@@ -481,6 +492,8 @@ def main(argv=None):
         if any(RISK_PROBE_SLOT.get(mode) == slot for mode in args.groups) != (value is not None):
             parser.error(f'{flag} is required by and only valid with risk groups that use probe {slot}')
     distill = all(mode in DISTILL_MODES for mode in args.groups)
+    if args.record_trajectories and not distill:
+        parser.error('--record-trajectories is only valid with D groups')
     if any(mode in DISTILL_MODES for mode in args.groups) and not distill:
         parser.error('Run v3 D groups separately: they load a v3 actor checkpoint')
     if args.reference_run and not (a5 or all(mode.startswith('A4-') for mode in args.groups)):
@@ -568,10 +581,21 @@ def main(argv=None):
                                             'ORACLE branches for the same 32 candidates and save per-block real '
                                             'latents, distances, tower counts, WM predictions and actions to '
                                             'branches.npz'),
-                                distill_modes=DISTILL_MODES,
+                                distill_modes=DISTILL_MODES, record_trajectories=args.record_trajectories,
                                 D1=('v3 distilled actor alone, no WM: one sample per decision from Gaussian noise '
                                     '(D1-RANDOM) or a fixed zero tensor (D1-ZERO), first block executed; the actor '
                                     'also sees its last three executed blocks (clipped, renormalized)'),
+                                D_32=('v3 distilled actor, 32 samples from Gaussian noise per decision, ranked by the '
+                                      'frozen WM with the A4-32 rule (min imagined distance to the active goal over '
+                                      'blocks 1..16, earliest tie); first block of the pick executed; history is the '
+                                      'executed blocks'),
+                                D_32_BRANCH_LOG=('data collection, not a planner: the unchanged D-32 pick, with '
+                                                 'BRANCH_LOG branches and branches.npz for its 32 candidates'),
+                                D_32_END=('the D-32 candidates ranked like the course baseline planner: smallest '
+                                          'imagined distance to the active goal at the last block (16), earliest tie'),
+                                D_actor_history=('v3: the last three executed blocks; v3-FH: the latents of the last '
+                                                 'three observed frames and the last eight executed blocks (see '
+                                                 'actor_interface)'),
                                 risk_weights=RISK_WEIGHTS, risk_modes=RISK_MODES,
                                 RISK=('A4-32-RISK<w>: minimum WM distance over blocks 1..16 divided by the active '
                                       'reference gap, plus w x the maximum drop-risk probe probability over '

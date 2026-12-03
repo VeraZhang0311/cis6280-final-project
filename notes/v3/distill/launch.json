@@ -1,6 +1,6 @@
 {
   "schema": "v3-distill-launch-v1",
-  "status": "training running; evaluation queued",
+  "status": "complete",
   "branch": "tianzi/v3.0-distillation",
   "base_commit": "68fca89",
   "workspace": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01",
@@ -35,7 +35,21 @@
     "output": "checkpoints/v3-distill-s0",
     "log": "logs/train-1583322.log",
     "wandb": "6280_actor run v3-distill-s0",
-    "recipe": "60,000 steps, batch 1,024 (microbatch 256), AdamW (0.9, 0.95) wd 0.01, LR 3e-4, warmup 2,000, cosine, clip 1, EMA 0.999, seed 0; eval every 2,000 on 1,024 val anchors; final-step EMA"
+    "recipe": "60,000 steps, batch 1,024 (microbatch 256), AdamW (0.9, 0.95) wd 0.01, LR 3e-4, warmup 2,000, cosine, clip 1, EMA 0.999, seed 0; eval every 2,000 on 1,024 val anchors; final-step EMA",
+    "state": "COMPLETED 0:0 in 01:35:27 on ll-l40-0, no restart, no traceback",
+    "checkpoint": {
+      "path": "checkpoints/v3-distill-s0/policy.pt",
+      "rule": "final_step_ema",
+      "step": 60000,
+      "sha256": "81f8818deca5f0debfaf1a29ce79605547a8749f5a457318b3d44bb6f976f234"
+    },
+    "final_validation": {
+      "val_loss": 0.1749,
+      "mse_random_first": 0.052,
+      "mse_random_all": 0.112,
+      "mse_zero_first": 0.04,
+      "mse_zero_all": 0.111
+    }
   },
   "evaluation_smoke": {
     "id": "1583330",
@@ -52,7 +66,8 @@
     "policy": "checkpoints/v3-distill-s0/policy.pt",
     "output": "outputs/planning/v3/distill",
     "log": "logs/eval-1583333.log",
-    "scope": "D1-RANDOM and D1-ZERO, 20 development scenes x sample seeds 0/2/3/4/5/6 (240 episodes)"
+    "scope": "D1-RANDOM and D1-ZERO, 20 development scenes x sample seeds 0/2/3/4/5/6 (240 episodes)",
+    "state": "COMPLETED 0:0 in 00:20:09 on ll-l40-0, one attempt, no traceback; 240/240 episodes"
   },
   "file_sha256": {
     "assignment/training/training/distill_policy.py": "dc29b6d562e1b8b9f5a27b6378c9727a7dfd6cb56ad30bb1d60ee2ed74872056",
@@ -64,8 +79,25 @@
     "scripts/train_distill_actor.sbatch": "2172d86c57a9ab2dc1eeb2fbe360c5242ec9d35aa31d3e1c467d6785ffc85868",
     "tests/test_distill_policy.py": "f3f8a4c52ebb723c2b0e06059cf059f612da9d46befacf9c2d8810e6741b7d1f",
     "scripts/evaluate_distill.sbatch": "d9287a2087852adab9f19a3afb158411af70493800b7978ef3a5cd69d9f3e234",
-    "notes/v3/distill/eval-plan.json": "579b4a0c414257c1442f14db807edfc8b4b220f82c2ae4325f3305379cd59dff"
+    "notes/v3/distill/eval-plan.json": "579b4a0c414257c1442f14db807edfc8b4b220f82c2ae4325f3305379cd59dff",
+    "notes/v3/distill/report_distill.py": "5cdd7ea306fbd9a4fc123959c6e61a651a8591e30ded27d86c026a4fae09b005"
   },
   "file_sha256_rule": "LF content (carriage returns removed), as deployed",
-  "note": "No results are claimed until training and evaluation complete."
+  "note": "Results come from Slurm 1583322 (training) and 1583333 (closed loop); the smoke runs are wiring checks.",
+  "report": {
+    "results": "notes/v3/distill/RESULTS.md",
+    "report_command": "srun -p batch ... python notes/v3/distill/report_distill.py outputs/planning/v3/distill --a4 /mnt/projects/ll/tianzizh/cis6280-v2-drop-risk2-20261201-01/outputs/planning/v2/drop-risk2/A4-32 --a1 /mnt/projects/ll/tianzizh/cis6280-v2-eval-r2-20261104/outputs/planning/v2/full/A1 > outputs/planning/v3/distill/REPORT.md",
+    "context_runs": {
+      "a4_32": "Slurm 1581987 (drop-risk2), same 20 scenes x 6 seeds, 120k A4 actor",
+      "a1_100k": "cis6280-v2-eval-r2-20261104 full/A1, 100k v2 actor d039fbba..., seeds 0/2/3"
+    },
+    "evidence": {
+      "folder": "notes/v3/distill/evidence",
+      "bundle": "v3-distill-evidence.tar.gz",
+      "bundle_sha256": "f5d079360a4979dea5182e25037f93f512f20291903c88eb7c8ec7b96499d7e4",
+      "bundle_bytes": 892075,
+      "cluster_path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/v3-distill-evidence.tar.gz",
+      "contents": "outputs/planning/v3/distill: run.json, attempts.jsonl, summary.json, REPORT.md, both group summary.json and 240 episode.json; checkpoints/v3-distill-s0 run.json and train-log.jsonl; logs/train-1583322.log and logs/eval-1583333.log (250 members). steps.jsonl, counts.jsonl, videos and checkpoints stay on GRASP."
+    }
+  }
 }

@@ -1,0 +1,63 @@
+{
+  "schema": "v3fh-eval-plan-v1",
+  "purpose": "Closed loop of the v3-FH actor (frames t-3..t-1 and action blocks t-8..t-1, best validation loss) with three selections: the actor alone (D1-RANDOM), 32 samples ranked by the WM minimum over blocks 1..16 (D-32), and 32 samples ranked by the WM final latent like the course baseline (D-32-END)",
+  "split": "val",
+  "scene_seeds": [
+    100035,
+    100038,
+    100057,
+    100060,
+    100069,
+    100072,
+    100078,
+    100085,
+    100087,
+    100098,
+    100102,
+    100137,
+    100145,
+    100152,
+    100164,
+    100166,
+    100169,
+    100175,
+    100183,
+    100186
+  ],
+  "scene_source": "the 20 development scenes of notes/v3/distill/eval-plan.json and notes/v3/d32/eval-plan.json",
+  "sample_seeds": [
+    0,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "groups": [
+    "D1-RANDOM",
+    "D-32",
+    "D-32-END"
+  ],
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 4,
+  "output": "outputs/planning/v3/fh-dev",
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa",
+      "use": "encoder for all groups; predictor for D-32 and D-32-END"
+    },
+    "goal_actor": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+      "sha256": "7f5796627447e33aa32c55effd23361649efcb1d54836d51f1c008c350a509b5",
+      "note": "v3-FH actor: EMA at step 42,000 of Slurm 1587301, the lowest validation FM loss (0.17457) of its 30 evaluations"
+    },
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val100-every80/goals.npz",
+      "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+    }
+  },
+  "primary": "per group, v3-FH minus the step-1 v3 actor in mean final boxes on the same 20 scenes x 6 seeds (v3 actor: D1-RANDOM and D-32 from Slurm 1584836, D-32-END from Slurm 1587309); within v3-FH: D-32 - D1-RANDOM and D-32-END - D-32",
+  "context": "v3 actor on these scenes and seeds: D1-RANDOM final 2.525 (Slurm 1583333, reproduced in 1584836), D-32 final 2.358 (Slurm 1584836)"
+}

@@ -39,10 +39,25 @@ RISK_WEIGHTS = {mode: spec[0] for mode, spec in RISK_MODES.items()}
 FINAL_GATED_RISK = frozenset(mode for mode, spec in RISK_MODES.items() if spec[1] == 'final')
 RISK_PROBE_SLOT = {mode: spec[2] for mode, spec in RISK_MODES.items()}
 CANDIDATES.update({mode: 32 for mode in RISK_WEIGHTS})
-# v3 distilled actor alone (no WM, like A1): one sample per decision, first block executed. The actor
-# also sees its last three executed blocks. mode -> sampling init ('random' Gaussian or fixed 'zero').
-DISTILL_MODES = {'D1-RANDOM': 'random', 'D1-ZERO': 'zero'}
-CANDIDATES.update({mode: 1 for mode in DISTILL_MODES})
+# v3 distilled actor. The actor also sees its last three executed blocks.
+# mode -> sampling init ('random' Gaussian or fixed 'zero').
+#   D1-*: actor alone (no WM, like A1): one sample per decision, first block executed.
+#   D-32: 32 Gaussian-noise samples ranked by the frozen WM exactly as A4-32 ranks its candidates
+#         (minimum imagined distance to the active goal over blocks 1..16).
+#   D-32-BRANCH-LOG: data collection, not a planner: executes the unchanged D-32 pick and, on the BRANCH-LOG
+#         schedule, also branches and logs the same 32 candidates (as A4-32-BRANCH-LOG).
+#   D-32-END: the same 32 samples ranked like the course baseline planner (GoalPlanningAgent): the smallest
+#         imagined distance to the active goal at the last block (16), earliest tie.
+# The modes work with either v3 actor type (three action blocks, or v3-FH frames + eight action blocks).
+DISTILL_DIRECT_MODES = ('D1-RANDOM', 'D1-ZERO')
+D_BRANCH_LOG_MODE = 'D-32-BRANCH-LOG'
+D_END_MODE = 'D-32-END'
+DISTILL_MODES = {'D1-RANDOM': 'random', 'D1-ZERO': 'zero', 'D-32': 'random', D_BRANCH_LOG_MODE: 'random',
+                 D_END_MODE: 'random'}
+CANDIDATES.update({mode: 1 for mode in DISTILL_DIRECT_MODES})
+CANDIDATES.update({'D-32': 32, D_BRANCH_LOG_MODE: 32, D_END_MODE: 32})
+BRANCH_LOG_MODES = (BRANCH_LOG_MODE, D_BRANCH_LOG_MODE)
+BRANCH_MODES = BRANCH_MODES+(D_BRANCH_LOG_MODE,)
 MODES = tuple(CANDIDATES)
 TRAJECTORY_SPECS = {
     'A4-16-RUIMING': ('block16', .25),

@@ -1,0 +1,146 @@
+{
+  "groups": {
+    "D1-RANDOM": {
+      "episodes": 120,
+      "mean_peak_boxes": 2.9,
+      "mean_final_boxes": 2.525,
+      "mean_peak_to_final_loss": 0.375,
+      "success": 0.3416666666666667,
+      "peak_reached": {
+        "1": 0.925,
+        "2": 0.8916666666666667,
+        "3": 0.7,
+        "4": 0.38333333333333336
+      },
+      "final_reached": {
+        "1": 0.925,
+        "2": 0.775,
+        "3": 0.48333333333333334,
+        "4": 0.3416666666666667
+      },
+      "mean_decision_s": 0.1673933156873187,
+      "p95_decision_s": 0.19635336785577237,
+      "calls": {
+        "encoder": 40454,
+        "policy": 40454,
+        "policy_velocity": 404540,
+        "action_encoder": 0,
+        "wm_rollout": 0,
+        "predictor": 0
+      },
+      "first_to_second": {
+        "at_risk": 111,
+        "events": 107,
+        "censored": 4,
+        "conversion": 0.963963963963964,
+        "km_median_s": 36.9
+      },
+      "third_to_fourth": {
+        "at_risk": 84,
+        "events": 46,
+        "censored": 38,
+        "conversion": 0.5476190476190477,
+        "km_median_s": 45.300000000000004
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 46,
+        "retained": 41,
+        "rate": 0.8913043478260869
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40454,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    },
+    "D1-ZERO": {
+      "episodes": 120,
+      "mean_peak_boxes": 3.05,
+      "mean_final_boxes": 2.65,
+      "mean_peak_to_final_loss": 0.4,
+      "success": 0.35,
+      "peak_reached": {
+        "1": 0.95,
+        "2": 0.85,
+        "3": 0.8,
+        "4": 0.45
+      },
+      "final_reached": {
+        "1": 0.95,
+        "2": 0.8,
+        "3": 0.55,
+        "4": 0.35
+      },
+      "mean_decision_s": 0.16894317416849905,
+      "p95_decision_s": 0.19681266290135682,
+      "calls": {
+        "encoder": 40398,
+        "policy": 40398,
+        "policy_velocity": 403980,
+        "action_encoder": 0,
+        "wm_rollout": 0,
+        "predictor": 0
+      },
+      "first_to_second": {
+        "at_risk": 114,
+        "events": 102,
+        "censored": 12,
+        "conversion": 0.8947368421052632,
+        "km_median_s": 37.0
+      },
+      "third_to_fourth": {
+        "at_risk": 96,
+        "events": 54,
+        "censored": 42,
+        "conversion": 0.5625,
+        "km_median_s": 46.0
+      },
+      "target_retention": {
+        "target": 4,
+        "at_risk": 54,
+        "retained": 42,
+        "rate": 0.7777777777777778
+      },
+      "lookahead": {
+        "applicable_decisions": 0,
+        "all_decisions": 40398,
+        "eligible_nonempty_rate": null,
+        "used_rate": 0.0
+      }
+    }
+  },
+  "paired_comparisons": {
+    "D1-ZERO_minus_D1-RANDOM": {
+      "scenes": 20,
+      "resampling_unit": "scene",
+      "metrics": {
+        "peak_boxes": {
+          "difference": 0.14999999999999997,
+          "ci95": [
+            -0.20020833333333335,
+            0.525
+          ]
+        },
+        "final_boxes": {
+          "difference": 0.125,
+          "ci95": [
+            -0.3166666666666666,
+            0.5583333333333333
+          ]
+        },
+        "success": {
+          "difference": 0.008333333333333347,
+          "ci95": [
+            -0.16666666666666666,
+            0.19166666666666668
+          ]
+        }
+      }
+    }
+  },
+  "reference_groups": [],
+  "wall_s": 1201.938550811261,
+  "wall_scope": "current_attempt"
+}

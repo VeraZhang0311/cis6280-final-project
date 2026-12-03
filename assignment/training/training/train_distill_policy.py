@@ -3,10 +3,13 @@
 Data: low-noise (sigma <= 0.04) teacher episodes that placed all four boxes; the train split holds 3,652.
 Every pre-stop anchor is used, with a future goal K uniform in 1..R from the same episode (A4 recipe).
 Training noise is Gaussian. Validation reports sampled-action MSE for both sampling inits (random and
-zero). The checkpoint rule is fixed before training: final-step EMA, no metric selection.
+zero). The checkpoint rule is fixed before training: final-step EMA (policy.pt), and with --select val_loss
+also best.pt, the EMA with the lowest validation FM loss over the evaluations (earliest on ties).
+--actor v3fh trains the frame-history actor (frames t-3..t-1 and action blocks t-8..t-1) on the same recipe.
 """
 import argparse
 import copy
+import os
 from dataclasses import asdict
 import json
 import math
@@ -17,13 +20,23 @@ import numpy as np
 import torch
 
 from assignment.training.training.distill_policy import (
-    FULL_STACK, HISTORY, INITS, MODEL_TYPE, HistoryGoalPolicy, SuccessHistoryData, save_v3_policy, v3_config,
+    ACTORS, FH_MODEL_TYPE, FULL_STACK, INITS, MODEL_TYPE, SuccessHistoryData, load_v3_policy, save_v3_policy,
+    v3_actor_config,
 )
 from assignment.training.training.goal_policy import HORIZON, MAX_SIGMA
 from assignment.training.training.jepa import amp_dtype
 from assignment.training.training.train_goal_policy import (
     code_identity, empty_sampling_stats, optimizer_for, precision, record_sampling, save_training_state, sha256,
 )
+
+
+ACTOR_NAMES = {'v3': MODEL_TYPE, 'v3fh': FH_MODEL_TYPE}
+
+
+def unpack(batch):
+    """(current, goal, history, valid, actions, mask, past frame keywords) from a v3 or v3-FH batch."""
+    past = dict(frames=batch[6], frames_valid=batch[7]) if len(batch) == 8 else {}
+    return (*batch[:6], past)
 
 
 def backward_batch(model, data, anchors, offsets, microbatch, generator):
@@ -33,9 +46,10 @@ def backward_batch(model, data, anchors, offsets, microbatch, generator):
     total = 0.
     for start in range(0, len(anchors), microbatch):
         end = min(start+microbatch, len(anchors))
-        current, goal, history, valid, actions, mask = data.batch_at(anchors[start:end], offsets[start:end])
+        current, goal, history, valid, actions, mask, past = unpack(
+            data.batch_at(anchors[start:end], offsets[start:end]))
         with precision(data.device):
-            loss = model.loss(current, goal, history, valid, actions, mask, generator)
+            loss = model.loss(current, goal, history, valid, actions, mask, generator, **past)
         weight = int(lengths[start:end].sum())/valid_blocks
         (loss*weight).backward()
         total += float(loss.detach())*weight
@@ -55,10 +69,11 @@ def evaluate(model, data, batch, microbatch, seed=1234):
         metrics[f'mse_{init}_first'] = metrics[f'mse_{init}_all'] = 0.
     for start in range(0, batch, microbatch):
         end = min(start+microbatch, batch)
-        current, goal, history, valid, actions, mask = data.batch_at(anchors[start:end], offsets[start:end])
+        current, goal, history, valid, actions, mask, past = unpack(
+            data.batch_at(anchors[start:end], offsets[start:end]))
         with precision(data.device):
-            loss = model.loss(current, goal, history, valid, actions, mask, flow_gen)
-            samples = {init: model.sample(current, goal, history, valid, init=init, generator=flow_gen)
+            loss = model.loss(current, goal, history, valid, actions, mask, flow_gen, **past)
+            samples = {init: model.sample(current, goal, history, valid, init=init, generator=flow_gen, **past)
                        for init in INITS}
         metrics['val_loss'] += float(loss)*int(lengths[start:end].sum())/valid_blocks
         for init, predicted in samples.items():
@@ -76,6 +91,13 @@ def parser():
     p.add_argument('--encoder', type=Path, required=True,
                    help='Frozen encoder/projector source checkpoint for the latent cache (identity only)')
     p.add_argument('--out', type=Path, required=True, help='New, empty checkpoint directory')
+    p.add_argument('--actor', choices=tuple(ACTOR_NAMES), default='v3',
+                   help='v3: three past action blocks; v3fh: frames t-3..t-1 and action blocks t-8..t-1')
+    p.add_argument('--select', choices=('final', 'val_loss'), default='final',
+                   help='val_loss also keeps best.pt, the EMA with the lowest validation FM loss')
+    p.add_argument('--init-policy', type=Path,
+                   help='Finetune from this v3 EMA checkpoint (self-imitation round); fresh optimizer, LR schedule, EMA')
+    p.add_argument('--expected-init-sha256', help='Require the exact parent checkpoint content hash')
     p.add_argument('--batch', type=int, default=1024, help='Effective batch per optimizer step')
     p.add_argument('--microbatch', type=int, default=256)
     p.add_argument('--lr', type=float, default=3e-4)
@@ -121,9 +143,11 @@ def data_summary(train, val):
     def count(data):
         return dict(episodes=len(data.episodes), anchors=len(data.anchors), full_anchors=data.full_anchors,
                     tail_anchors=data.tail_anchors, R_anchor_counts=data.r_counts.tolist(),
-                    history_complete_anchors=int((data.anchors-data.anchor_start >= HISTORY).sum()))
+                    history_complete_anchors=int((data.anchors-data.anchor_start >= data.n_actions).sum()))
+    frames = dict(frame_history=train.n_frames) if train.n_frames else {}
     return dict(episode_filter=f'split, sigma <= {MAX_SIGMA}, placed == {FULL_STACK}',
-                train=count(train), val=count(val), horizon=HORIZON, history_blocks=HISTORY, include_tail=True,
+                train=count(train), val=count(val), horizon=HORIZON, history_blocks=train.n_actions, **frames,
+                include_tail=True,
                 anchor_distribution='uniform over all pre-stop anchors of eligible episodes',
                 k_distribution='discrete uniform in 1..R, not an actor input',
                 mask='i < R; padding zero in normalized action space',
@@ -154,10 +178,30 @@ def run(args):
     if device.type not in ('cpu', 'cuda'):
         raise ValueError('Only cpu and cuda devices are supported')
     torch.manual_seed(args.seed)
-    train = SuccessHistoryData(args.cache, args.latents, 'train', device)
-    val = SuccessHistoryData(args.cache, args.latents, 'val', device)
-    model = HistoryGoalPolicy(v3_config(latent_dim=train.stats['dim'], action_dim=len(train.a_mean), dim=args.dim,
-                                        depth=args.depth, heads=args.heads, mlp=args.mlp)).to(device)
+    actor = ACTORS[ACTOR_NAMES[args.actor]]
+    train = SuccessHistoryData(args.cache, args.latents, 'train', device, actions=actor.ACTIONS, frames=actor.FRAMES)
+    val = SuccessHistoryData(args.cache, args.latents, 'val', device, actions=actor.ACTIONS, frames=actor.FRAMES)
+    parent = None
+    if args.init_policy:
+        init_hash = sha256(args.init_policy)
+        if args.expected_init_sha256 and init_hash != args.expected_init_sha256:
+            raise ValueError('Parent v3 checkpoint SHA256 differs from the expected one')
+        model, parent_info = load_v3_policy(args.init_policy, device)
+        if type(model) is not actor:
+            raise ValueError('The parent checkpoint is a different actor type than --actor')
+        if (model.cfg.dim, model.cfg.depth, model.cfg.heads, model.cfg.mlp) != (args.dim, args.depth, args.heads, args.mlp):
+            raise ValueError('Model size arguments differ from the parent checkpoint')
+        # The actor's normalization is fixed: the merged cache must carry the parent's statistics.
+        for key, values in (('z_mean', train.z_mean), ('z_std', train.z_std),
+                            ('action_mean', train.a_mean), ('action_std', train.a_std)):
+            if not np.array_equal(np.asarray(parent_info[key], np.float32), values):
+                raise ValueError(f'Parent actor and cache {key} disagree')
+        parent = dict(path=str(args.init_policy.resolve()), sha256=init_hash, step=parent_info.get('step'),
+                      cumulative_step=parent_info.get('cumulative_step', parent_info.get('step')),
+                      training_phase=parent_info.get('training_phase', 1))
+    else:
+        model = actor(v3_actor_config(actor, latent_dim=train.stats['dim'], action_dim=len(train.a_mean),
+                                      dim=args.dim, depth=args.depth, heads=args.heads, mlp=args.mlp)).to(device)
     encoder_hash = sha256(args.encoder)
     cached_encoder_hash = train.stats.get('model_sha256')
     if cached_encoder_hash is not None and cached_encoder_hash != encoder_hash:
@@ -169,8 +213,9 @@ def run(args):
         math.pi*min(1., s/args.steps))))
     info = dict(
         args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
-        code=code_identity(), model_type=MODEL_TYPE, interface=model.interface(), config=asdict(model.cfg),
-        init_policy=None, training_phase=1, prior_optimizer_steps=0,
+        code=code_identity(), model_type=actor.MODEL_TYPE, interface=model.interface(), config=asdict(model.cfg),
+        init_policy=parent, training_phase=parent['training_phase']+1 if parent else 1,
+        prior_optimizer_steps=parent['cumulative_step'] if parent else 0,
         encoder=str(args.encoder.resolve()), encoder_sha256=encoder_hash, encoder_cache_reference=train.stats['model'],
         encoder_identity_verification='cache_sha256' if cached_encoder_hash else 'legacy_cache_metadata_only',
         cache=dict(path=str(args.cache.resolve()), index_sha256=sha256(args.cache/'index.json'),
@@ -186,10 +231,16 @@ def run(args):
                           accumulation_weight='microbatch_valid_blocks / effective_batch_valid_blocks',
                           schedule='min(1,(s+1)/warmup)*0.5*(1+cos(pi*min(1,s/steps)))', warmup=args.warmup,
                           gradient_clip_norm=1., ema=args.ema, ema_schedule='min(ema,(1+step)/(10+step))',
-                          initialization='from scratch (no parent actor)', training_noise='gaussian'),
+                          initialization=('finetune from the parent v3 EMA; new AdamW, LR schedule and EMA startup'
+                                          if parent else 'from scratch (no parent actor)'),
+                          training_noise='gaussian'),
         rng=dict(seed=args.seed, data_generator='cpu', flow_generator=str(device),
                  validation_data_seed=1234, validation_flow_seed=1235),
-        checkpoint_selection=dict(rule='final_step_ema', step=args.steps, metric_selection=False),
+        checkpoint_selection=(dict(rule='final_step_ema', step=args.steps, metric_selection=False)
+                              if args.select == 'final' else
+                              dict(rule='min_val_loss_ema', file='best.pt', metric='eval.val_loss',
+                                   candidates=f'EMA at every evaluation (every {args.eval_every} steps and the final '
+                                              'step)', ties='earliest', final_step_ema='policy.pt')),
         recovery=dict(state_every=args.state_every, atomic=True, includes='actor, EMA, optimizer, scheduler, RNG'),
         runtime=dict(torch=torch.__version__, numpy=np.__version__, device=str(device),
                      dtype=str(amp_dtype(training=True)) if device.type == 'cuda' else 'torch.float32',
@@ -203,9 +254,10 @@ def run(args):
     data_gen = torch.Generator().manual_seed(args.seed)
     flow_gen = torch.Generator(device).manual_seed(args.seed)
     first_step = 1
+    best = dict(step=None, val_loss=math.inf)
     if args.resume:
         state = torch.load(args.out/'train-state.pt', map_location='cpu', weights_only=False)
-        for key in ('config', 'interface', 'optimization', 'rng', 'encoder_sha256', 'cache', 'latents',
+        for key in ('config', 'interface', 'optimization', 'rng', 'init_policy', 'encoder_sha256', 'cache', 'latents',
                     'z_mean', 'z_std', 'action_mean', 'action_std', 'data'):
             if state['info'][key] != info[key]:
                 raise ValueError(f'Recovery recipe differs from the original run: {key}')
@@ -222,6 +274,8 @@ def run(args):
         info['sampling_observed'] = state['info']['sampling_observed']
         first_step = state['step']+1
         info['resumed_from_step'] = state['step']
+        if args.select == 'val_loss':
+            best = recover_best(args.out, state['step'])
         del state
         print(json.dumps(dict(stage='resume', next_step=first_step)), flush=True)
     tracker = tracker_for(args, info)
@@ -251,6 +305,13 @@ def run(args):
                                lr=sched.get_last_lr()[0], steps_per_s=len(running)/(time.monotonic()-t0))
                     if do_eval:
                         row['eval'] = evaluate(ema, val, args.val_batch, args.microbatch)
+                        if args.select == 'val_loss' and row['eval']['val_loss'] < best['val_loss']:
+                            best = dict(step=step, val_loss=row['eval']['val_loss'])
+                            save_atomic(args.out/'best.pt', ema, dict(
+                                info, step=step, cumulative_step=info['prior_optimizer_steps']+step,
+                                selected_by=dict(best, rule='min_val_loss_ema')))
+                        if args.select == 'val_loss':
+                            row['best'] = dict(best)
                     log.write(json.dumps(row, allow_nan=False)+'\n')
                     log.flush()
                     print(json.dumps(row), flush=True)
@@ -262,21 +323,53 @@ def run(args):
                         tracker.log(metrics, step=step)
                     running, t0 = [], time.monotonic()
                 if step % args.save_every == 0 or step == args.steps:
-                    save_v3_policy(args.out/f'step-{step:06d}.pt', ema, dict(info, step=step))
+                    save_v3_policy(args.out/f'step-{step:06d}.pt', ema,
+                                   dict(info, step=step, cumulative_step=info['prior_optimizer_steps']+step))
                 if step % args.state_every == 0 or step == args.steps:
                     save_training_state(args.out/'train-state.pt', model, ema, opt, sched, data_gen, flow_gen,
                                         step, info)
-            save_v3_policy(args.out/'policy.pt', ema, dict(info, step=args.steps))
+            save_v3_policy(args.out/'policy.pt', ema,
+                           dict(info, step=args.steps, cumulative_step=info['prior_optimizer_steps']+args.steps))
+            if args.select == 'val_loss':
+                info['selected'] = dict(best, file='best.pt', sha256=sha256(args.out/'best.pt'))
             (args.out/'run.json').write_text(json.dumps(info, indent=2)+'\n', encoding='utf-8')
     except BaseException:
         if tracker is not None:
             tracker.finish(exit_code=1)
         raise
+    chosen = 'policy.pt' if args.select == 'final' else 'best.pt'
+    rule = info['checkpoint_selection']['rule']
     if tracker is not None:
-        tracker.summary['selected_checkpoint'] = str((args.out/'policy.pt').resolve())
-        tracker.summary['checkpoint_rule'] = 'final_step_ema'
+        tracker.summary['selected_checkpoint'] = str((args.out/chosen).resolve())
+        tracker.summary['checkpoint_rule'] = rule
+        if args.select == 'val_loss':
+            tracker.summary['selected_step'] = best['step']
         tracker.finish(exit_code=0)
-    print(json.dumps(dict(stage='done', checkpoint=str(args.out/'policy.pt'), selection='final_step_ema')), flush=True)
+    print(json.dumps(dict(stage='done', checkpoint=str(args.out/chosen), selection=rule,
+                          selected=info.get('selected'))), flush=True)
+
+
+def save_atomic(path, model, info):
+    temporary = path.with_name(path.name+'.tmp')
+    save_v3_policy(temporary, model, info)
+    os.replace(temporary, path)
+
+
+def recover_best(out, step):
+    """Best validation loss among the logged evaluations up to the recovered step (earliest on ties)."""
+    best = dict(step=None, val_loss=math.inf)
+    for line in (out/'train-log.jsonl').read_text(encoding='utf-8').splitlines():
+        row = json.loads(line)
+        if 'eval' in row and row['step'] <= step and row['eval']['val_loss'] < best['val_loss']:
+            best = dict(step=row['step'], val_loss=row['eval']['val_loss'])
+    path = out/'best.pt'
+    saved = torch.load(path, map_location='cpu', weights_only=False)['info']['selected_by'] if path.is_file() else None
+    if saved is not None and saved['step'] > step:
+        # Written after the last recovery state (between an evaluation and its state save): keep that file.
+        return dict(step=saved['step'], val_loss=saved['val_loss'])
+    if (saved or {}).get('step') != best['step']:
+        raise ValueError(f"best.pt ({saved}) disagrees with the log (step {best['step']})")
+    return best
 
 
 def main(argv=None):

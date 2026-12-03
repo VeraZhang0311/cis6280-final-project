@@ -1,8 +1,16 @@
 # v3 distillation, step 1: imitation-train a history goal actor on full-stack teacher episodes
 
-Status: **training running** (Slurm `1583322`, W&B `6280_actor/v3-distill-s0`); the closed-loop
-comparison (Slurm `1583333`) starts automatically when training succeeds. See [launch.json](launch.json)
-and [eval-plan.json](eval-plan.json).
+Status: **complete.** See [RESULTS.md](RESULTS.md).
+
+- **Training:** Slurm `1583322`, 60k steps, W&B `6280_actor/v3-distill-s0`.
+- **Closed loop:** Slurm `1583333`, 240 episodes.
+- **Main results**, final boxes, all cross-run:
+  - the v3 actor alone beats the old 100k actor alone by +0.63 [+0.22, +1.05] (random start);
+  - it is at least on par with the A4-32 planner: +0.31 [-0.02, +0.66] random, +0.43 [-0.11, +0.97] zero.
+- **Zero vs random start:** +0.125 [-0.317, +0.558], no reliable difference. The zero start is fully
+  deterministic: each scene gives one trajectory.
+
+Launch details: [launch.json](launch.json), [eval-plan.json](eval-plan.json).
 Later steps (not started): a self-imitation loop that collects the actor's own successful episodes and
 distills them back in.
 

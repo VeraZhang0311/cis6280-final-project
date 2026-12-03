@@ -11,8 +11,8 @@ from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODE, BRANCH_MODES, CANDIDATES, DISTILL_MODES, FINAL_GATED_RISK, MODES, ORACLE_MODES,
-    PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODES, BRANCH_MODES, CANDIDATES, D_END_MODE, DISTILL_DIRECT_MODES, DISTILL_MODES, FINAL_GATED_RISK,
+    MODES, ORACLE_MODES, PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 SWITCH_TAU = .25
@@ -92,12 +92,12 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
         raise ValueError('drop_risk is required by and only valid for a risk mode')
     if not risk_active and original_mode not in FINAL_GATED_RISK:
         raise ValueError('risk_active=False is only valid for a final-gated risk mode')
-    if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', *BRANCH_MODES):
+    if mode in ('A4-16', 'A4-32', 'A4-32-HOLD', 'A4-32-LOCAL-HOLD', 'A5-16', 'A5-32', 'D-32', *BRANCH_MODES):
         # Oracle modes log the unchanged A4-32 WM pick; the oracle choice is applied by the agent.
-        # BRANCH-LOG executes that pick.
+        # BRANCH-LOG modes execute that pick. D-32 ranks v3 candidates with the same A4-32 rule.
         mode = 'A2'
     horizon = PLANNING_HORIZONS.get(mode, HORIZON)
-    if mode not in ('A2', 'A3', *TRAJECTORY_SPECS, *PLANNING_HORIZONS, *RISK_WEIGHTS):
+    if mode not in ('A2', 'A3', D_END_MODE, *TRAJECTORY_SPECS, *PLANNING_HORIZONS, *RISK_WEIGHTS):
         raise ValueError('Unknown candidate-selection mode')
     if (active_distances.ndim != 2 or active_distances.shape[1] != horizon
             or active_distances.shape[0] < 1 or not torch.isfinite(active_distances).all()
@@ -108,6 +108,12 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
         raise ValueError('Invalid active goal threshold')
     minimum, nearest = active_distances.min(-1)
     selection = Selection(int(minimum.argmin()), minimum, nearest+1, minimum)
+    if original_mode == D_END_MODE:
+        # The course baseline's rule: the predicted final latent closest to the active goal.
+        selection.cost = selection.terminal = active_distances[:, -1]
+        selection.best = int(selection.cost.argmin())
+        selection.selection_rule = 'baseline_final_latent'
+        return selection
     if original_mode == 'A4-32-HOLD':
         if hold_active:
             # Preserve the released A4-32 selector until the final-goal latch.
@@ -305,6 +311,13 @@ class GoalActorAgent:
             raise ValueError('Only oracle modes execute simulator branches')
         self.oracle = oracle
 
+    def _padded(self, items, slots, width, n):
+        """The last `slots` items, oldest first, left-padded with zeros; a validity mask; both expanded to n."""
+        missing = slots-len(items)
+        values = torch.stack([torch.zeros(width, device=self.device)]*missing+list(items))
+        valid = torch.tensor([False]*missing+[True]*len(items), device=self.device)
+        return values[None].expand(n, -1, -1), valid[None].expand(n, -1)
+
     def _stat(self, name, size, positive=False):
         value = torch.tensor(self.info[name], dtype=torch.float32, device=self.device)
         if value.shape != (size,) or not torch.isfinite(value).all() or (positive and (value <= 0).any()):
@@ -341,7 +354,9 @@ class GoalActorAgent:
         if seed is not None:
             self.generator.manual_seed(int(seed))
         self.frames, self.executed, self.index = [], [], 0
-        self.history = []  # v3 only: normalized executed blocks of the last three decisions, oldest first
+        self.history = []  # v3 only: normalized executed blocks of the last decisions (actor.ACTIONS), oldest first
+        self.past_frames = []  # v3-FH only: raw observed latents of the last actor.FRAMES decisions, oldest first
+        self.trajectory_latents, self.trajectory_actions = [], []  # v3 only: per-decision frame latent, raw block
         self.hold_streak, self.hold_exit_streak, self.hold_latched = 0, 0, False
         self.goals = self.gap = self.thresholds = self.last_trace = None
         self.decision = 0
@@ -395,7 +410,8 @@ class GoalActorAgent:
         return selection.best, choice, calls, time.perf_counter()-started
 
     def _branch_log(self, raw, normalized, active, wm_pick, wm_choice, wm_distances, imagined, encode_batch=64):
-        """BRANCH-LOG: keep the A4-32 pick; at scheduled decisions also branch and record all candidates."""
+        """BRANCH-LOG modes: keep the WM pick (A4-32 or D-32); at scheduled decisions also branch and record
+        all candidates."""
         from assignment.training.planning.oracle import branch_record, should_branch
         if self.oracle is None:
             raise RuntimeError('BRANCH-LOG requires attach_oracle(BranchOracle(env, horizon)) for every episode')
@@ -425,6 +441,28 @@ class GoalActorAgent:
         calls = dict(oracle_branches=n, oracle_control_steps=int(outcome.executed_steps.sum()),
                      oracle_frames=int(outcome.available.sum()))
         return dict(wm_choice, branch_logged=True, **fields), calls, time.perf_counter()-started
+
+    @torch.inference_mode()
+    def trajectory(self, final_frame, executed_steps):
+        """Cache-layout record of a D1 episode: float16 latents of frames 0..n and the n full raw blocks.
+
+        Frame k is the observation after k blocks (STRIDE*k control steps); n = executed_steps // STRIDE.
+        If the episode stopped on a block boundary, frame n is the final observation, encoded here.
+        Otherwise decision n observed frame n and its block was cut short, so it is not a label.
+        """
+        if self.mode not in DISTILL_MODES:
+            raise ValueError('Only D modes record self-imitation trajectories')
+        n, decisions = executed_steps//STRIDE, len(self.trajectory_latents)
+        if executed_steps < 1 or decisions != -(-executed_steps//STRIDE):
+            raise AssertionError('Decisions and executed control steps disagree')
+        if executed_steps % STRIDE == 0:
+            final = self._encode(np.asarray(final_frame)[None])[0].float().cpu().numpy().astype(np.float16)
+            latents = self.trajectory_latents[:n]+[final]
+        else:
+            latents = self.trajectory_latents[:n+1]
+        actions = (np.stack(self.trajectory_actions[:n]) if n
+                   else np.zeros((0, STRIDE*RAW_ACTION_DIM), np.float32))
+        return np.stack(latents), actions.astype(np.float32)
 
     @torch.inference_mode()
     def step(self, frame):
@@ -469,14 +507,14 @@ class GoalActorAgent:
         policy_start = time.perf_counter()
         with self._autocast():
             if self.mode in DISTILL_MODES:
-                from assignment.training.training.distill_policy import HISTORY
-                width = STRIDE*RAW_ACTION_DIM
-                missing = HISTORY-len(self.history)
-                history = torch.stack([torch.zeros(width, device=self.device)]*missing+self.history)
-                valid = torch.tensor([False]*missing+[True]*len(self.history), device=self.device)
-                blocks = self.policy.sample(current, goal, history[None].expand(n, -1, -1), valid[None].expand(n, -1),
-                                            init=DISTILL_MODES[self.mode], steps=HORIZON, n_steps=10,
-                                            generator=self.generator)
+                history, valid = self._padded(self.history, self.policy.ACTIONS, STRIDE*RAW_ACTION_DIM, n)
+                past = {}
+                if self.policy.FRAMES:
+                    seen = [(f-self.z_mean)/self.z_std for f in self.past_frames]
+                    frames, frames_valid = self._padded(seen, self.policy.FRAMES, self.policy.cfg.latent_dim, n)
+                    past = dict(frames=frames, frames_valid=frames_valid)
+                blocks = self.policy.sample(current, goal, history, valid, init=DISTILL_MODES[self.mode],
+                                            steps=HORIZON, n_steps=10, generator=self.generator, **past)
             else:
                 blocks = self.policy.sample(current, goal, steps=HORIZON, n_steps=10, lag=0, generator=self.generator)
         self._sync()
@@ -488,7 +526,7 @@ class GoalActorAgent:
         normalized = (raw-self.a_mean)/self.a_std
         calls = dict(encoder=1, policy=1, policy_velocity=10, action_encoder=0, wm_rollout=0, predictor=0)
         predictor_s = 0.
-        if self.mode == 'A1' or self.mode in DISTILL_MODES:
+        if self.mode == 'A1' or self.mode in DISTILL_DIRECT_MODES:
             selected = 0
             choice = dict(selected_candidate=0, selection_rule='direct', selection_cost=None,
                           candidate_min_distance=None, candidate_nearest_block=None,
@@ -524,7 +562,7 @@ class GoalActorAgent:
             if self.mode in ORACLE_MODES:
                 selected, choice, oracle_calls, oracle_s = self._oracle_choice(raw, active, selected, choice)
                 calls.update(oracle_calls)
-            elif self.mode == BRANCH_LOG_MODE:
+            elif self.mode in BRANCH_LOG_MODES:
                 choice, oracle_calls, oracle_s = self._branch_log(raw, normalized, active, selected, choice,
                                                                   distances, imagined)
                 calls.update(oracle_calls)
@@ -532,8 +570,13 @@ class GoalActorAgent:
         if self.encoder.cfg.context > 1:
             self.executed = (self.executed+[normalized[selected, 0].clone()])[-(self.encoder.cfg.context-1):]
         if self.mode in DISTILL_MODES:
-            from assignment.training.training.distill_policy import HISTORY
-            self.history = (self.history+[normalized[selected, 0].float().clone()])[-HISTORY:]
+            self.history = (self.history+[normalized[selected, 0].float().clone()])[-self.policy.ACTIONS:]
+            if self.policy.FRAMES:
+                self.past_frames = (self.past_frames+[z.float().clone()])[-self.policy.FRAMES:]
+            # Self-imitation record: the observed frame latent (float16, like the latent cache) and the raw
+            # clipped block returned for execution, in cache layout.
+            self.trajectory_latents.append(z.float().cpu().numpy().astype(np.float16))
+            self.trajectory_actions.append(raw[selected, 0].float().cpu().numpy().copy())
         for key, count in calls.items():
             self.total_calls[key] += count
         self.last_trace = dict(

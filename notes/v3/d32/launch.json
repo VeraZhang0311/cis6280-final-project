@@ -1,0 +1,364 @@
+{
+  "schema": "v3-d32-launch-v1",
+  "status": "complete: D-32 is not better than D1-RANDOM; at three or more boxes the extra drops come from the score, not from WM error",
+  "branch": "tianzi/v3.0-distillation",
+  "base_commit": "5b42dc0",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree, tree 305d98adfe4a6463acd4f914fd39e13ef97dda46",
+  "unit_tests": "107/107 on a GRASP batch CPU node (Slurm 1584755): test_distill_policy (17, 4 new for D-32), test_goal_policy, test_goal_actor, test_drop_risk, test_oracle, test_score_screen, test_onpolicy_a5",
+  "smokes": {
+    "dev": "Slurm 1584754, CPU, eval-plan.json SMOKE=1: scene 100035 seed 0, 100 steps, D1-RANDOM and D-32; D-32 made 20 WM rollouts (320 predictor steps), D1-RANDOM none",
+    "branch_log": "Slurm 1584753, CPU, 35 min, branch-log-fit.json SMOKE=1 SMOKE_GROUPS=\"D-32 D-32-BRANCH-LOG\": scene 0 seed 0, 100 steps. D-32-BRANCH-LOG made the same 20 picks as D-32 with identical observed goal distances; 7 branched decisions (0, 3, ..., 18); realized first-block error 5e-12 to 1e-11; the WM minimum over the logged distances reproduces every logged pick; branches.npz real/imagined [7, 32, 16, 192] float16, actions [7, 32, 16, 125]; both made 320 predictor steps"
+  },
+  "dev_closed_loop": {
+    "job": "1584836",
+    "plan": "notes/v3/d32/eval-plan.json",
+    "output": "outputs/planning/v3/d32-dev",
+    "log": "logs/d32-dev-1584836.log",
+    "scope": "D1-RANDOM and D-32, 20 scenes x 6 seeds, 240 episodes",
+    "resources": "liu-compute, ll-med, 1 L40, 20 CPUs, 64G",
+    "state": "COMPLETED 0:0 in 00:33:17 on ll-l40-0 (2026-12-02 16:24-16:57 EST)",
+    "results": {
+      "D1_RANDOM": {
+        "final": 2.525,
+        "peak": 2.9,
+        "success": "41/120",
+        "peak_to_final_loss": 0.375,
+        "decision_s": 0.167
+      },
+      "D_32": {
+        "final": 2.358,
+        "peak": 2.95,
+        "success": "32/120",
+        "peak_to_final_loss": 0.592,
+        "decision_s": 0.437
+      },
+      "D_32_minus_D1_RANDOM": {
+        "final": [
+          -0.167,
+          [
+            -0.458,
+            0.133
+          ]
+        ],
+        "peak": [
+          0.05,
+          [
+            -0.125,
+            0.258
+          ]
+        ],
+        "success": [
+          -0.075,
+          [
+            -0.2,
+            0.042
+          ]
+        ]
+      },
+      "retention": {
+        "D1_RANDOM": "peak>=3: 84, of which final>=3: 58; peak 4: 46, kept 41",
+        "D_32": "peak>=3: 91, of which final>=3: 48; peak 4: 38, kept 32"
+      },
+      "reproducibility": "the D1-RANDOM rerun is identical to the step-1 run (Slurm 1583333) on all 120 episodes (final, peak, success, steps)"
+    }
+  },
+  "branch_log": {
+    "fit": {
+      "job": "1584840",
+      "plan": "notes/v3/d32/branch-log-fit.json",
+      "output": "outputs/planning/v3/d32-branch-log-fit",
+      "log": "logs/d32-branch-fit-1584840.log",
+      "state": "COMPLETED 0:0 in 03:11:34, ended 2026-12-02 20:09 EST"
+    },
+    "heldout": {
+      "job": "1584841",
+      "plan": "notes/v3/d32/branch-log-heldout.json",
+      "output": "outputs/planning/v3/d32-branch-log-heldout",
+      "log": "logs/d32-branch-heldout-1584841.log",
+      "state": "COMPLETED 0:0 in 03:12:14, ended 2026-12-02 23:21 EST"
+    },
+    "scope": "each: D1-RANDOM then D-32-BRANCH-LOG on 32 train-split scenes x seeds 0/2 (64 + 64 episodes)",
+    "resources": "liu-compute, ll-med, 1 L40, 20 CPUs, 64G, 1 day limit, requeue",
+    "closed_loop": {
+      "scope": "D-32-BRANCH-LOG (= D-32 picks) vs D1-RANDOM, 64 scenes x seeds 0/2, 128 pairs, scene bootstrap",
+      "final": [
+        2.477,
+        2.438,
+        -0.039,
+        [
+          -0.312,
+          0.266
+        ]
+      ],
+      "peak": [
+        2.945,
+        2.898,
+        -0.047,
+        [
+          -0.242,
+          0.164
+        ]
+      ],
+      "success": [
+        0.273,
+        0.289,
+        0.016,
+        [
+          -0.094,
+          0.133
+        ]
+      ],
+      "peak_to_final_loss": [
+        0.469,
+        0.461,
+        -0.008,
+        [
+          -0.172,
+          0.141
+        ]
+      ],
+      "retention": {
+        "D1_RANDOM": "peak>=3: 93, kept 59; peak 4: 43, kept 35",
+        "D_32": "peak>=3: 89, kept 61; peak 4: 45, kept 37"
+      },
+      "columns": "D1-RANDOM, D-32, D-32 minus D1-RANDOM, 95% interval",
+      "note": "the dev-scene retention gap (D-32 keeps three boxes less often) does not replicate on these scenes"
+    }
+  },
+  "file_sha256": {
+    "assignment/training/planning/variants.py": "1468404797bd2e5f7f7fd55b1bcf3c1677c7e8b9c51178d45db992f8c92b2075",
+    "assignment/training/planning/goal_actor.py": "4d3006bce12c6b72b381a0a0767bd73194a2d71216bc6222ce554e151fd60a17",
+    "assignment/training/planning/evaluate_goal_actor.py": "f10a089f0f14caaf9948f092f07e0c2ee01fec6a8a70578d38809bcf65292ec2",
+    "scripts/evaluate_v3_plan.sbatch": "9716bf6ffd322a5a097954ff560f2ac6cac350887c5fdce8f8e61fa9f27be54c",
+    "notes/v3/d32/eval-plan.json": "98cbceea61aff44e4bfad54d8ffac835f5b987a23f37b98d87d1e7465ff11702",
+    "notes/v3/d32/branch-log-fit.json": "c6b2a6acee1d02c1c561d5444d4f4e6436a9a5ff1ba25533ef7a8e47b0a390bd",
+    "notes/v3/d32/branch-log-heldout.json": "a8f508c09d514bbdc1408c0f1056d7401d5b5432cb828af56cf689ac26d91606",
+    "tests/test_distill_policy.py": "289080674bcd93e0e82c2777b055f43a7d938a285747737a71483c93ea6dceea",
+    "notes/v3/d32/attribute_drop.py": "e9e41ad722fd90f959b53620ee5d5d1905fd5e2777db0dc92eeeaaf6ab2aeefd"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as deployed",
+  "attribution": {
+    "job": "1587265 (batch CPU, COMPLETED 0:0 in 00:01:44, 2026-12-03 10:26 EST)",
+    "command": "notes/v3/d32/attribute_drop.py --part fit ... --part heldout ... --v2 <v2 branch-log> --v2-plan <v2 plan>",
+    "output": "outputs/planning/v3/d32-attribution.json (cluster workspace, 247,500 bytes, sha256 2aad622e7f1091304514d86bf8a7d4a0f3020f8fc005eab1cdefbf8830e98b1c)",
+    "decisions": "v3: 19,008 (fit 9,609, heldout 9,399) on 64 scenes; v2 A4-32 on the same scenes: 18,360",
+    "wm_pick_reproduced": {
+      "fit": 1.0,
+      "heldout": 1.0
+    },
+    "v3_pooled_3plus": {
+      "decisions": 6722,
+      "scenes": 48,
+      "drop_rate": {
+        "RANDOM": 0.028,
+        "TRUE_MIN": 0.035,
+        "WM_MIN": 0.036,
+        "TASK_BEST": 0.008
+      },
+      "drop": {
+        "total": [
+          0.008,
+          [
+            -0.001,
+            0.018
+          ]
+        ],
+        "score": [
+          0.008,
+          [
+            -0.001,
+            0.017
+          ]
+        ],
+        "wm_error": [
+          0.0,
+          [
+            -0.003,
+            0.004
+          ]
+        ],
+        "headroom": [
+          -0.02,
+          [
+            -0.028,
+            -0.012
+          ]
+        ]
+      },
+      "gain": {
+        "total": [
+          -0.011,
+          [
+            -0.024,
+            -0.0
+          ]
+        ],
+        "score": [
+          -0.008,
+          [
+            -0.02,
+            0.001
+          ]
+        ],
+        "wm_error": [
+          -0.003,
+          [
+            -0.009,
+            0.003
+          ]
+        ],
+        "headroom": [
+          0.045,
+          [
+            0.034,
+            0.057
+          ]
+        ]
+      },
+      "utility": {
+        "total": [
+          -0.035,
+          [
+            -0.069,
+            -0.002
+          ]
+        ],
+        "score": [
+          -0.01,
+          [
+            -0.034,
+            0.012
+          ]
+        ],
+        "wm_error": [
+          -0.025,
+          [
+            -0.057,
+            0.003
+          ]
+        ],
+        "headroom": [
+          0.189,
+          [
+            0.141,
+            0.243
+          ]
+        ]
+      },
+      "lowest_drop_score": "wm:end / wm:stay +0.001 vs RANDOM; true:end +0.002 [-0.010, +0.015]; no distance score lowers drops below RANDOM"
+    },
+    "v3_pooled_all": {
+      "utility": {
+        "total": [
+          -0.012,
+          [
+            -0.024,
+            0.0
+          ]
+        ],
+        "score": [
+          0.0,
+          [
+            -0.008,
+            0.008
+          ]
+        ],
+        "wm_error": [
+          -0.012,
+          [
+            -0.022,
+            -0.001
+          ]
+        ],
+        "headroom": [
+          0.087,
+          [
+            0.068,
+            0.107
+          ]
+        ]
+      },
+      "gain": {
+        "score": [
+          0.001,
+          [
+            -0.004,
+            0.005
+          ]
+        ],
+        "wm_error": [
+          -0.004,
+          [
+            -0.007,
+            -0.001
+          ]
+        ]
+      }
+    },
+    "v3_pooled_0_1_gain": {
+      "score": [
+        0.006,
+        [
+          0.003,
+          0.011
+        ]
+      ],
+      "wm_error": [
+        -0.003,
+        [
+          -0.006,
+          -0.0
+        ]
+      ]
+    },
+    "v3_pooled_2_boxes": {
+      "drop_score": [
+        -0.001,
+        [
+          -0.004,
+          0.003
+        ]
+      ],
+      "note": "fit alone gave -0.004 [-0.008, -0.000]; heldout +0.003 [-0.001, +0.009]: not replicated"
+    },
+    "ranking": {
+      "columns": "agree, top4, normalized regret, Spearman",
+      "v3_all": [
+        0.27,
+        0.506,
+        0.831,
+        0.521
+      ],
+      "v2_all": [
+        0.336,
+        0.594,
+        0.569,
+        0.641
+      ],
+      "v3_3plus": [
+        0.273,
+        0.515,
+        0.841,
+        0.506
+      ],
+      "v2_3plus": [
+        0.317,
+        0.559,
+        0.663,
+        0.579
+      ]
+    },
+    "headroom_utility": {
+      "v3_all": 0.087,
+      "v2_all": 0.183,
+      "v3_3plus": 0.189,
+      "v2_3plus": 0.45
+    },
+    "headroom_drop_3plus": {
+      "v3": -0.02,
+      "v2": -0.05
+    },
+    "preliminary_fit_partial_superseded": "the fit-only partial read (about 52 episodes) put about a third of the 3+ drop increase on WM error; with all 19,008 decisions the WM-error part of drops is 0.000"
+  }
+}

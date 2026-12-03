@@ -1,0 +1,303 @@
+{
+  "schema": "v3-self-imitation-launch-v1",
+  "status": "stopped after round 2 collection; the step-1 actor is kept",
+  "branch": "tianzi/v3.0-distillation",
+  "base_commit": "5b42dc0",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree, extracted over the v3 workspace",
+  "unit_tests": "102/102 on a GRASP batch CPU node: test_distill_policy (12), test_goal_policy, test_goal_actor, test_drop_risk, test_oracle, test_score_screen, test_onpolicy_a5",
+  "goals": {
+    "job": "1583431",
+    "state": "COMPLETED 0:0 in 00:15:25 on ll-l40-0",
+    "output": "dataset/v3-self-imitation/goals/chunk-00..09",
+    "generator": "assignment.training.planning.goals --split val --stages 4 --horizon 1795 --resolution 128 --every 80 (scripted nominal + recovery, as the official goals)",
+    "candidates": "1,040 val-split seeds 600009-610569 (make_pool.py candidates)",
+    "reached_four": 996,
+    "failing": [
+      600178,
+      600295,
+      600345,
+      600595,
+      601023,
+      601132,
+      601382,
+      601586,
+      601810,
+      601988,
+      602043,
+      602278,
+      602939,
+      603423,
+      603520,
+      603555,
+      603584,
+      603588,
+      604312,
+      604492,
+      604746,
+      604922,
+      604987,
+      605122,
+      605248,
+      605350,
+      605893,
+      606131,
+      606176,
+      607170,
+      608201,
+      608408,
+      609036,
+      609158,
+      609380,
+      609549,
+      609596,
+      609690,
+      609728,
+      609853,
+      610196,
+      610241,
+      610280,
+      610326
+    ]
+  },
+  "pool": {
+    "file": "notes/v3/self-imitation/pool/pool.json (copy of dataset/v3-self-imitation/pool)",
+    "new_scenes": 996,
+    "official_scenes": 100,
+    "pool": 1096,
+    "protected": 110,
+    "working": 986,
+    "protected_by_origin": {
+      "new": 103,
+      "official_v2_reserved": 3,
+      "official_other": 4
+    },
+    "rule": "protected = the first round(0.1 * pool) clean scenes ordered by sha256(\"v3-protected-v1/<seed>\"); clean = pool minus development and v1.1 validation scenes",
+    "note": "996 of 1,040 candidates reached four stages, so the pool has 996 new scenes, not 1,000"
+  },
+  "smokes": {
+    "record": "CPU, evaluate_goal_actor --record-trajectories, scene 100035, 103 control steps: trajectory.npz with 21 float16 latents and 20 raw blocks in [-1, 1]",
+    "collect": "Slurm 1583545, CPU, self_imitation_collect.sbatch SMOKE=1: scene 600009 seed 0, 100 steps, trajectory.npz written"
+  },
+  "round_1": {
+    "plan": "notes/v3/self-imitation/round-1.json",
+    "actor": "checkpoints/v3-distill-s0/policy.pt (81f8818d...)",
+    "collect_jobs": {
+      "shard_0": "1583546 COMPLETED 0:0 in 03:00:02 on ll-l40-0 (2026-12-01 19:43-22:43 EST): working-chunk-00/02/04/06/08 and working-official",
+      "shard_1": "1583547 COMPLETED 0:0 in 02:29:18 on ll-l40-0 (2026-12-01 22:43 - 2026-12-02 01:12 EST): working-chunk-01/03/05/07/09"
+    },
+    "collect_scope": "986 working scenes x sample seeds 0-3 = 3,944 D1-RANDOM episodes in 11 units",
+    "output": "outputs/planning/v3/self-r1",
+    "distill_job": "1583548 COMPLETED 0:0 in 00:34:26 on ll-l40-0 (2026-12-02 01:12-01:47 EST): merge -> dataset/v3-self-imitation/cache-r1, finetune 20k steps LR 1e-4 -> checkpoints/v3-self-r1, W&B 6280_actor/v3-self-r1",
+    "collection": {
+      "episodes": 3944,
+      "kept": 1217,
+      "kept_rate": 0.3086,
+      "success_flag_without_four_final": 0,
+      "scenes": 986,
+      "scenes_with_a_success": 599,
+      "successes_per_scene": {
+        "0": 387,
+        "1": 223,
+        "2": 195,
+        "3": 120,
+        "4": 61
+      },
+      "final_boxes": {
+        "0": 280,
+        "1": 753,
+        "2": 1097,
+        "3": 597,
+        "4": 1217
+      },
+      "mean_final": 2.436,
+      "mean_peak": 2.862,
+      "per_sample_seed": {
+        "0": "303/986",
+        "1": "313/986",
+        "2": "313/986",
+        "3": "288/986"
+      },
+      "per_unit": {
+        "working-chunk-00": "126/360",
+        "working-chunk-01": "106/332",
+        "working-chunk-02": "115/344",
+        "working-chunk-03": "112/360",
+        "working-chunk-04": "116/352",
+        "working-chunk-05": "93/344",
+        "working-chunk-06": "126/368",
+        "working-chunk-07": "119/388",
+        "working-chunk-08": "105/356",
+        "working-chunk-09": "110/368",
+        "working-official": "89/372"
+      }
+    },
+    "merged_cache": {
+      "path": "dataset/v3-self-imitation/cache-r1",
+      "frames": 1681602,
+      "teacher_episodes": 4136,
+      "self_episodes": 1217,
+      "self_scenes": 599,
+      "train_episodes": 4869,
+      "val_episodes": 484,
+      "note": "val = the 484 teacher val episodes only"
+    },
+    "actor_out": {
+      "path": "checkpoints/v3-self-r1/policy.pt",
+      "sha256": "23b6cc29b8efcd036d40efdeaca6066809b4fa36b9096c6d4ce73e61644e24e4",
+      "selection": "final-step EMA",
+      "training_phase": 2,
+      "prior_optimizer_steps": 60000,
+      "init_policy_sha256": "81f8818deca5f0debfaf1a29ce79605547a8749f5a457318b3d44bb6f976f234"
+    },
+    "val": {
+      "parent_step_60000": {
+        "val_loss": 0.1749,
+        "mse_random_first": 0.0522,
+        "mse_random_all": 0.1116,
+        "mse_zero_first": 0.0403,
+        "mse_zero_all": 0.1111
+      },
+      "self_r1_step_20000": {
+        "val_loss": 0.1749,
+        "mse_random_first": 0.0546,
+        "mse_random_all": 0.1112,
+        "mse_zero_first": 0.04,
+        "mse_zero_all": 0.1064
+      },
+      "note": "teacher val only; flat across the finetune (val_loss 0.1749-0.1754 at every eval). It shows no forgetting of the teacher, not whether closed-loop success improved."
+    }
+  },
+  "file_sha256": {
+    "assignment/training/planning/goal_actor.py": "7c1943206020238034caa12a7698e0e06d81d040e8811f8e17cf805542c71ed1",
+    "assignment/training/planning/evaluate_goal_actor.py": "dcfa7c801c9236099d5be48029a32ac15e4bd04cce721d71eff21ce975bb39a3",
+    "assignment/training/data/self_cache.py": "e8938ba55743bb54936c60da642bf18a9413be3f7d55a4d341223d01b49689dd",
+    "assignment/training/training/train_distill_policy.py": "8a9a52607968ccf3d9aaa31105391fb94ed260cbac37637c52ac7d6db2ab89ce",
+    "assignment/training/training/distill_policy.py": "dc29b6d562e1b8b9f5a27b6378c9727a7dfd6cb56ad30bb1d60ee2ed74872056",
+    "notes/v3/self-imitation/make_pool.py": "f87589ee315b886ac9f16d87efe47e6567ddceeeb13fd204c6330a9ce7388a99",
+    "notes/v3/self-imitation/round-1.json": "c0113e37435cf11b6a1d6bfdfca1165ce1025685e60f12625e2dc16899318a13",
+    "scripts/self_imitation_goals.sbatch": "82217a59313ce849de24f3669224a696c4bf833c7c3a4165946551721faeb89f",
+    "scripts/self_imitation_collect.sbatch": "3f84be9ba4bda91c7741b49361d6a24dce82a4a51c1c49fcb0fdeb7abccbc5e5",
+    "scripts/self_imitation_distill.sbatch": "ee3c986c40a91445e3fe822675f332b75d4e2d6e100ec2abf3e686b1868c981a",
+    "tests/test_distill_policy.py": "3f4526c55166eca06dd30f809eb939c7cf93fce56b29b673edbb07414d764b4e"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as deployed",
+  "note": "Stopped. Round-1 distillation made the actor worse on the working scenes (-4.0 points kept), so self-imitation was dropped and the step-1 actor (v3-distill-s0, 81f8818d...) is kept. The cause (self data vs the finetune recipe) was not isolated.",
+  "round_2": {
+    "plan": "notes/v3/self-imitation/round-2.json",
+    "actor": "checkpoints/v3-self-r1/policy.pt (23b6cc29...)",
+    "collect_scope": "986 working scenes x sample seeds 4-7 = 3,944 D1-RANDOM episodes in 11 units",
+    "output": "outputs/planning/v3/self-r2",
+    "change_before_launch": "self_cache.py tags each self episode with its collection folder name (source and episode_id, e.g. self-r1/...), refuses duplicate collection names or episode ids, and reports self_by_source; new test of a two-round merge",
+    "unit_tests": "103/103 on a GRASP batch CPU node (Slurm 1584429)",
+    "smoke": "Slurm 1584428, CPU, SMOKE=1 with the r1 actor: scene 600009 sample seed 4, 100 steps, trajectory.npz written",
+    "collect_jobs": {
+      "shard_0": "1584432 COMPLETED in 03:00:38 on ll-l40-0 (2026-12-02 09:57-12:58 EST)",
+      "shard_1": "1584433 COMPLETED in 02:31:45 on ll-l40-0 (2026-12-02 12:58-15:30 EST)"
+    },
+    "distill_job": "1584434 (afterok both shards): merge self-r1 + self-r2 -> dataset/v3-self-imitation/cache-r2, finetune the r1 actor 20k steps LR 1e-4 -> checkpoints/v3-self-r2, W&B 6280_actor/v3-self-r2. HELD (scontrol hold, 2026-12-02 10:4x EST) before it started: on the 90 working-chunk-00 scenes the r1 actor kept 25.6% vs 35.0% for the step-1 actor in round 1 (paired per-scene difference -9.4 points, 95% scene bootstrap [-15.8, -3.1]); decide after the full collection. CANCELLED (scancel) 2026-12-02 after the full collection: self-imitation stopped.",
+    "file_sha256": {
+      "assignment/training/data/self_cache.py": "abc1cdc4535b099cd5f2b17bbe84dca9088bfe2abcbdceeb74516d55ce8265b4",
+      "notes/v3/self-imitation/round-2.json": "84d3bed5879ad3da36fad232a642aaf273d64a29ff8ccc0311ce31f73a6032fb",
+      "tests/test_distill_policy.py": "ad49bc8a465abfbcdf756d9d5aa8d7c2be192b809c03da9ba4a7e5a413788683"
+    },
+    "submitted": "2026-12-02",
+    "early_check": {
+      "scenes": 90,
+      "unit": "working-chunk-00",
+      "r1_rate": 0.35,
+      "r2_rate": 0.2556,
+      "mean_final_r1": 2.406,
+      "mean_final_r2": 2.211,
+      "paired_diff": -0.0944,
+      "ci95": [
+        -0.1583,
+        -0.0306
+      ],
+      "note": "Self successes are not longer than teacher episodes (median 1,462 vs 1,478 control steps); they are 23% of cache-r1 train frames."
+    },
+    "collection": {
+      "episodes": 3944,
+      "kept": 1060,
+      "kept_rate": 0.2688,
+      "paired_vs_round_1": {
+        "scenes": 986,
+        "note": "same scenes; round 1 = step-1 actor with seeds 0-3, round 2 = r1 actor with seeds 4-7; 95% intervals by scene bootstrap (2,000 resamples)",
+        "kept": {
+          "r1_collection": 0.3086,
+          "r2_collection": 0.2688,
+          "diff": -0.0398,
+          "ci95": [
+            -0.0565,
+            -0.0228
+          ]
+        },
+        "mean_final": {
+          "r1_collection": 2.436,
+          "r2_collection": 2.324,
+          "diff": -0.1116,
+          "ci95": [
+            -0.1569,
+            -0.0659
+          ]
+        },
+        "mean_peak": {
+          "r1_collection": 2.862,
+          "r2_collection": 2.79,
+          "diff": -0.072,
+          "ci95": [
+            -0.1133,
+            -0.0314
+          ]
+        }
+      },
+      "per_unit_kept": {
+        "working-chunk-00": [
+          0.35,
+          0.256
+        ],
+        "working-chunk-01": [
+          0.319,
+          0.292
+        ],
+        "working-chunk-02": [
+          0.334,
+          0.288
+        ],
+        "working-chunk-03": [
+          0.311,
+          0.3
+        ],
+        "working-chunk-04": [
+          0.33,
+          0.276
+        ],
+        "working-chunk-05": [
+          0.27,
+          0.201
+        ],
+        "working-chunk-06": [
+          0.342,
+          0.329
+        ],
+        "working-chunk-07": [
+          0.307,
+          0.276
+        ],
+        "working-chunk-08": [
+          0.295,
+          0.247
+        ],
+        "working-chunk-09": [
+          0.299,
+          0.272
+        ],
+        "working-official": [
+          0.239,
+          0.22
+        ]
+      },
+      "per_unit_note": "[round 1, round 2] kept rates; every unit is lower in round 2"
+    }
+  }
+}

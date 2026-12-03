@@ -1,0 +1,321 @@
+{
+  "schema": "v3fh-launch-v1",
+  "status": "complete: no significant difference; v3-FH alone = v3 alone (2.550 vs 2.525 final boxes); WM ranking does not change v3-FH",
+  "branch": "tianzi/v3.0-distillation",
+  "base_commit": "5b42dc0",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree, tree c977f608ae7e1b2dc1e4c2d1380f227008f6f860 (*.docx excluded); the two eval plans and compare.py were uploaded singly afterwards",
+  "unit_tests": "115/115 on a GRASP batch CPU node: test_distill_policy (25, 8 new for v3-FH, best-loss selection and D-32-END), test_goal_policy, test_goal_actor, test_drop_risk, test_oracle, test_score_screen, test_onpolicy_a5",
+  "training": {
+    "job": "1587301",
+    "run_name": "v3fh-s0",
+    "command": "sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 --open-mode=append --output=logs/train-v3fh-%j.log --export=ALL,TASK_ROOT=<workspace>,RUN_NAME=v3fh-s0,STEPS=60000,ACTOR=v3fh,SELECT=val_loss,WANDB_PROJECT=6280_actor,WANDB_ENTITY=<entity> scripts/train_distill_actor.sbatch",
+    "recipe": "as step 1 (Slurm 1583322): 60,000 steps, batch 1,024, AdamW LR 3e-4, warmup 2,000, cosine, EMA 0.999, seed 0, eval every 2,000 on 1,024 val anchors",
+    "data": "3,652 train / 484 val episodes, 1,089,606 train anchors (same filter and cache as step 1)",
+    "parameters": 40120957,
+    "state": "COMPLETED 0:0 in 02:12:36 on ll-l40-0 (2026-12-03 11:08-13:21 EST), no restart, no traceback, 7.9 steps/s",
+    "wandb": "6280_actor run v3fh-s0",
+    "selected": {
+      "file": "checkpoints/v3fh-s0/best.pt",
+      "rule": "min_val_loss_ema",
+      "step": 42000,
+      "val_loss": 0.17457,
+      "sha256": "7f5796627447e33aa32c55effd23361649efcb1d54836d51f1c008c350a509b5"
+    },
+    "final": {
+      "file": "checkpoints/v3fh-s0/policy.pt",
+      "step": 60000,
+      "val_loss": 0.1755,
+      "sha256": "983fa2205c7d1f0e7a068be1ade5a99d77fc074a975f076fbe3663a5bb495462"
+    },
+    "validation": {
+      "columns": "val_loss, mse_random_first, mse_random_all, mse_zero_first, mse_zero_all",
+      "v3fh_best_42k": [
+        0.1746,
+        0.059,
+        0.1084,
+        0.0496,
+        0.0943
+      ],
+      "v3fh_final_60k": [
+        0.1755,
+        0.0589,
+        0.1099,
+        0.0527,
+        0.101
+      ],
+      "v3_final_60k": [
+        0.1749,
+        0.0522,
+        0.1116,
+        0.0403,
+        0.1111
+      ],
+      "v3_best_50k": [
+        0.1748,
+        0.0521,
+        0.1126,
+        0.0391,
+        0.1088
+      ]
+    }
+  },
+  "v3_end": {
+    "job": "1587309",
+    "plan": "notes/v3/frame-history/eval-plan-v3-end.json",
+    "output": "outputs/planning/v3/v3-end-dev",
+    "log": "logs/v3-end-dev-1587309.log",
+    "resources": "liu-compute, ll-med, 1 L40, 20 CPUs, 64G",
+    "state": "COMPLETED 0:0 in 00:22:01 on ll-l40-0 (2026-12-03 11:20-11:42 EST), 120/120 episodes, no traceback",
+    "results": {
+      "final": 2.583,
+      "peak": 2.983,
+      "success": "47/120",
+      "peak_to_final_loss": 0.4,
+      "decision_s": 0.446,
+      "retention": "peak>=3: 85, kept 56; peak 4: 52, kept 47"
+    },
+    "paired": {
+      "D-32-END - D-32": {
+        "final": [
+          0.225,
+          [
+            -0.009,
+            0.483
+          ]
+        ],
+        "success": [
+          0.125,
+          [
+            0.042,
+            0.217
+          ]
+        ],
+        "peak_to_final_loss": [
+          -0.192,
+          [
+            -0.375,
+            0.0
+          ]
+        ]
+      },
+      "D-32-END - D1-RANDOM": {
+        "final": [
+          0.058,
+          [
+            -0.217,
+            0.317
+          ]
+        ],
+        "success": [
+          0.05,
+          [
+            -0.05,
+            0.142
+          ]
+        ],
+        "peak_to_final_loss": [
+          0.025,
+          [
+            -0.125,
+            0.192
+          ]
+        ]
+      }
+    }
+  },
+  "fh_closed_loop": {
+    "job": "1587430",
+    "plan": "notes/v3/frame-history/eval-plan.json",
+    "output": "outputs/planning/v3/fh-dev",
+    "log": "logs/fh-dev-1587430.log",
+    "resources": "liu-compute, ll-med, 1 L40, 20 CPUs, 64G",
+    "scope": "D1-RANDOM, D-32, D-32-END with best.pt, 20 scenes x 6 seeds (360 episodes)",
+    "state": "COMPLETED 0:0 in 00:56:00 on ll-l40-0 (2026-12-03 13:47-14:43 EST), 360/360 episodes, no traceback",
+    "comparison": {
+      "command": "python notes/v3/frame-history/compare.py --new outputs/planning/v3/fh-dev --old outputs/planning/v3/d32-dev --old-end outputs/planning/v3/v3-end-dev --out outputs/planning/v3/fh-comparison.json (login node, CPU)",
+      "output": "outputs/planning/v3/fh-comparison.json (cluster workspace)"
+    },
+    "results": {
+      "D1-RANDOM": {
+        "final": 2.55,
+        "peak": 3.025,
+        "success": "48/120",
+        "peak_to_final_loss": 0.475,
+        "decision_s": 0.169,
+        "retention": "peak>=3: 87, kept 60; peak 4: 55, kept 48"
+      },
+      "D-32": {
+        "final": 2.575,
+        "peak": 3.108,
+        "success": "45/120",
+        "peak_to_final_loss": 0.533,
+        "decision_s": 0.466,
+        "retention": "peak>=3: 92, kept 56; peak 4: 53, kept 45"
+      },
+      "D-32-END": {
+        "final": 2.542,
+        "peak": 3.033,
+        "success": "42/120",
+        "peak_to_final_loss": 0.492,
+        "decision_s": 0.471,
+        "retention": "peak>=3: 87, kept 60; peak 4: 52, kept 42"
+      }
+    },
+    "paired": {
+      "columns": "final boxes, peak boxes, success; difference and 95% scene bootstrap",
+      "v3fh D1-RANDOM - v3 D1-RANDOM": [
+        [
+          0.025,
+          [
+            -0.308,
+            0.333
+          ]
+        ],
+        [
+          0.125,
+          [
+            -0.092,
+            0.325
+          ]
+        ],
+        [
+          0.058,
+          [
+            -0.067,
+            0.183
+          ]
+        ]
+      ],
+      "v3fh D-32 - v3 D-32": [
+        [
+          0.217,
+          [
+            -0.167,
+            0.584
+          ]
+        ],
+        [
+          0.158,
+          [
+            -0.008,
+            0.325
+          ]
+        ],
+        [
+          0.108,
+          [
+            -0.033,
+            0.258
+          ]
+        ]
+      ],
+      "v3fh D-32-END - v3 D-32-END": [
+        [
+          -0.042,
+          [
+            -0.25,
+            0.15
+          ]
+        ],
+        [
+          0.05,
+          [
+            -0.133,
+            0.233
+          ]
+        ],
+        [
+          -0.042,
+          [
+            -0.133,
+            0.042
+          ]
+        ]
+      ],
+      "v3fh D-32 - v3fh D1-RANDOM": [
+        [
+          0.025,
+          [
+            -0.325,
+            0.392
+          ]
+        ],
+        [
+          0.083,
+          [
+            -0.117,
+            0.308
+          ]
+        ],
+        [
+          -0.025,
+          [
+            -0.167,
+            0.117
+          ]
+        ]
+      ],
+      "v3fh D-32-END - v3fh D1-RANDOM": [
+        [
+          -0.008,
+          [
+            -0.308,
+            0.292
+          ]
+        ],
+        [
+          0.008,
+          [
+            -0.192,
+            0.208
+          ]
+        ],
+        [
+          -0.05,
+          [
+            -0.167,
+            0.058
+          ]
+        ]
+      ],
+      "v3fh D-32-END - v3fh D-32": [
+        [
+          -0.033,
+          [
+            -0.317,
+            0.25
+          ]
+        ],
+        [
+          -0.075,
+          [
+            -0.258,
+            0.1
+          ]
+        ],
+        [
+          -0.025,
+          [
+            -0.15,
+            0.1
+          ]
+        ]
+      ]
+    }
+  },
+  "file_sha256": {
+    "assignment/training/training/distill_policy.py": "b42fd621776bf7eb980fe2a70e0bbf9b4437dd85a710c093678a265f1ec664ae",
+    "assignment/training/training/train_distill_policy.py": "5f7b349e5bf399fe962741c8aabc3c8cb92e86580f14f567f298144e061c18ef",
+    "assignment/training/planning/goal_actor.py": "8551259838c2deaaff8df0f2610bdc14cee7964da294f67e2eb29e6e46d862b2",
+    "assignment/training/planning/evaluate_goal_actor.py": "088f74aa114e425a7cbfd2ad60600d7a2594a490adbe4f8d4825ada83414638f",
+    "assignment/training/planning/variants.py": "78d121477dcc39c15bbd75b47fade8e77dc92e164144b43d5ff7e0a196f789a6",
+    "scripts/train_distill_actor.sbatch": "e4b2b582743c256c98a353674fbcee6ac1c9045f074e6f80f9c71a8ce5dee8f8",
+    "scripts/evaluate_v3_plan.sbatch": "9716bf6ffd322a5a097954ff560f2ac6cac350887c5fdce8f8e61fa9f27be54c",
+    "tests/test_distill_policy.py": "0707e91262dd08b48e7ec4b00c635dc91da1d8233904a66864444f7c6a7df15e",
+    "notes/v3/frame-history/eval-plan.json": "817cfa3d59e9498069395a5cf3e0467dcaf5918f7033fcc06e7b955498efd4ea",
+    "notes/v3/frame-history/eval-plan-v3-end.json": "4b5499adbcdd1b1a00a1e0c06132a6bb11b8f97179981f8d1d52cb080e9f0f52",
+    "notes/v3/frame-history/compare.py": "fe1f8fb26fb32cca4e918b8f0f0860a5b1e739800a9c94878086f08c14a87ff9"
+  },
+  "file_sha256_rule": "LF content (carriage returns removed), as deployed"
+}

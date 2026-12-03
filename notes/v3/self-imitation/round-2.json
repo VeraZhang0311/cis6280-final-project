@@ -1,0 +1,51 @@
+{
+  "schema": "v3-self-imitation-round-v1",
+  "round": 2,
+  "actor": {
+    "path": "checkpoints/v3-self-r1/policy.pt",
+    "sha256": "23b6cc29b8efcd036d40efdeaca6066809b4fa36b9096c6d4ce73e61644e24e4",
+    "note": "round-1 actor: v3-distill-s0 finetuned 20k steps on cache-r1, final-step EMA of Slurm 1583548"
+  },
+  "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+  "pool": "dataset/v3-self-imitation/pool/pool.json",
+  "units_dir": "dataset/v3-self-imitation/pool",
+  "units": [
+    "working-chunk-00",
+    "working-chunk-01",
+    "working-chunk-02",
+    "working-chunk-03",
+    "working-chunk-04",
+    "working-chunk-05",
+    "working-chunk-06",
+    "working-chunk-07",
+    "working-chunk-08",
+    "working-chunk-09",
+    "working-official"
+  ],
+  "sample_seeds": [
+    4,
+    5,
+    6,
+    7
+  ],
+  "sample_seed_rule": "round r uses seeds 4(r-1) .. 4(r-1)+3; policy seed = scene + 1000000 * sample seed",
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 1,
+  "output": "outputs/planning/v3/self-r2",
+  "success_rule": "official success flag and four boxes at the end",
+  "distill": {
+    "collections": [
+      "outputs/planning/v3/self-r1",
+      "outputs/planning/v3/self-r2"
+    ],
+    "label": "cache-r2",
+    "merged_cache": "dataset/v3-self-imitation/cache-r2",
+    "run_name": "v3-self-r2",
+    "steps": 20000,
+    "lr": 0.0001,
+    "warmup": 1000,
+    "recipe_note": "finetune from the round actor; batch 1024, AdamW (0.9, 0.95), wd 0.01, EMA 0.999, final-step EMA; anchors uniform over teacher and self episodes; merges the successes of rounds 1 and 2, each tagged with its round"
+  },
+  "compare_to_round_1": "same 986 working scenes, new sample seeds; the collection success rate of the r1 actor here vs the step-1 actor in round 1 (30.9%) is the development signal"
+}

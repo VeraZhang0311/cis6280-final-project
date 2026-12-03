@@ -1,0 +1,74 @@
+{
+  "schema": "v3-d32-branch-log-plan-v1",
+  "purpose": "v3 branch log for WM ranking work: at decisions visited by unchanged D-32, the same 32 v3 actor candidates are branched in a restored simulator and logged (real per-block latents, tower counts, WM predictions, actions). D1-RANDOM on the same scenes pairs the closed-loop D-32 outcome.",
+  "part": "heldout",
+  "split": "train",
+  "scene_seeds": [
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    173,
+    174,
+    176,
+    177,
+    179,
+    181,
+    182,
+    183,
+    185,
+    186,
+    188,
+    190,
+    191,
+    192,
+    193,
+    194,
+    195,
+    196,
+    197
+  ],
+  "scene_source": "the heldout scenes of notes/v2/score-screen/plan.json (the v2 A4-32 branch log), so v2 and v3 rankings are measured on the same scenes; disjoint from the v3 teacher data (400000-419999)",
+  "sample_seeds": [
+    0,
+    2
+  ],
+  "groups": [
+    "D1-RANDOM",
+    "D-32-BRANCH-LOG"
+  ],
+  "horizon": 1795,
+  "workers": 16,
+  "videos": 2,
+  "output": "outputs/planning/v3/d32-branch-log-heldout",
+  "models": {
+    "world_model": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+    },
+    "goal_actor": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3-distill-s0/policy.pt",
+      "sha256": "81f8818deca5f0debfaf1a29ce79605547a8749f5a457318b3d44bb6f976f234",
+      "note": "step-1 teacher-only v3 actor, final-step EMA of Slurm 1583322"
+    },
+    "goals": {
+      "path": "/mnt/projects/ll/tianzizh/cis6280-v2-a5-20261105/dataset/reference-goals/goals.npz",
+      "sha256": "eba6b4782e7061fd626600cd8fda953060ce1d457895db0e45ade474df45b68d",
+      "note": "A5 scripted train references (nominal + recovery), every 80 steps"
+    }
+  },
+  "branch_log": {
+    "behavior": "unchanged D-32: the WM pick is executed at every decision",
+    "schedule": "branch at decisions with index % 3 == 0, and at every decision whose real tower count is >= 3",
+    "branches": "the same 32 candidates, open loop in a restored simulator for up to 16 blocks; stop at the episode horizon, simulator time limit, official success or physics error (as in the ORACLE modes)"
+  }
+}
