@@ -11,8 +11,8 @@ from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
 from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
 from assignment.training.training.jepa import amp_dtype, load_model
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODES, BRANCH_MODES, CANDIDATES, D_END_MODE, DISTILL_DIRECT_MODES, DISTILL_MODES, FINAL_GATED_RISK,
-    MODES, ORACLE_MODES, PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODES, BRANCH_MODES, CANDIDATES, D_END_MODE, DISTILL_DIRECT_MODES, DISTILL_MODES, EXECUTE_MODES,
+    FINAL_GATED_RISK, MODES, ORACLE_MODES, PLANNING_HORIZONS, RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 SWITCH_TAU = .25
@@ -287,7 +287,13 @@ class GoalActorAgent:
             raise ValueError('risk_probe is only used by risk modes')
         self.candidates = CANDIDATES[mode]
         self.planning_horizon = PLANNING_HORIZONS.get(mode, HORIZON)
-        self.generate, self.execute, self.n_steps, self.lag = HORIZON, 1, 10, 0
+        # Open-loop chunk modes select like their base mode and execute `execute` blocks of the pick per sample;
+        # 'min' (XMIN) executes through the pick's nearest imagined block, scored with the D-32 rule.
+        base, self.execute = EXECUTE_MODES.get(mode, (mode, 1))
+        self.select_mode = 'D-32' if self.execute == 'min' else base
+        if self.execute != 'min' and not 1 <= self.execute <= HORIZON:
+            raise ValueError('Executed blocks must be within the generated chunk')
+        self.generate, self.n_steps, self.lag = HORIZON, 10, 0
         self.tau, self.lookahead_weight = SWITCH_TAU, NEXT_GOAL_WEIGHT
         self._amp_dtype = amp_dtype() if self.device.type == 'cuda' else torch.float32
         self.z_mean = self._stat('z_mean', self.policy.cfg.latent_dim)
@@ -358,6 +364,8 @@ class GoalActorAgent:
         self.past_frames = []  # v3-FH only: raw observed latents of the last actor.FRAMES decisions, oldest first
         self.trajectory_latents, self.trajectory_actions = [], []  # v3 only: per-decision frame latent, raw block
         self.hold_streak, self.hold_exit_streak, self.hold_latched = 0, 0, False
+        # The picked chunk (raw and normalized blocks), its candidate, how many blocks to execute and the next one.
+        self.chunk = None
         self.goals = self.gap = self.thresholds = self.last_trace = None
         self.decision = 0
         self.setup_calls = dict(encoder=int(encoded is not None), policy=0, predictor=0)
@@ -500,9 +508,64 @@ class GoalActorAgent:
                 if not self.hold_latched and self.hold_streak >= HOLD_CONFIRMATIONS:
                     self.hold_latched, hold_entered = True, True
         self.frames = (self.frames+[z])[-self.encoder.cfg.context:]
+        planned = self.chunk is None or self.chunk['next'] >= self.chunk['length']
+        oracle_s = None
+        if planned:
+            n = self.candidates
+            raw, normalized, selected, choice, calls, policy_s, predictor_s, oracle_s = self._plan(z, active)
+            # XMIN: through the pick's nearest imagined block (1-based); the remaining blocks are dropped.
+            length = choice['candidate_nearest_block'][selected] if self.execute == 'min' else self.execute
+            self.chunk = dict(raw=raw[selected], normalized=normalized[selected], selected=selected,
+                              length=int(length), next=0)
+        else:
+            # Open-loop chunk: the next block of the last pick, without a new sample or WM rollout.
+            n, policy_s, predictor_s = 0, 0., 0.
+            calls = dict(encoder=1, policy=0, policy_velocity=0, action_encoder=0, wm_rollout=0, predictor=0)
+            choice = dict(selected_candidate=self.chunk['selected'], selection_rule='chunk', selection_cost=None,
+                          candidate_min_distance=None, candidate_nearest_block=None,
+                          q=None, r=None, eligible=None, lookahead_used=False, fallback=None)
+        chunk_block = self.chunk['next']
+        self.chunk['next'] += 1
+        raw_block, normalized_block = self.chunk['raw'][chunk_block], self.chunk['normalized'][chunk_block]
+        block = raw_block.reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
+        if self.encoder.cfg.context > 1:
+            self.executed = (self.executed+[normalized_block.clone()])[-(self.encoder.cfg.context-1):]
+        if self.mode in DISTILL_MODES:
+            self.history = (self.history+[normalized_block.float().clone()])[-self.policy.ACTIONS:]
+            if self.policy.FRAMES:
+                self.past_frames = (self.past_frames+[z.float().clone()])[-self.policy.FRAMES:]
+            # Self-imitation record: the observed frame latent (float16, like the latent cache) and the raw
+            # clipped block returned for execution, in cache layout.
+            self.trajectory_latents.append(z.float().cpu().numpy().astype(np.float16))
+            self.trajectory_actions.append(raw_block.float().cpu().numpy().copy())
+        for key, count in calls.items():
+            self.total_calls[key] += count
+        self.last_trace = dict(
+            decision=self.decision, mode=self.mode, active_index_before=previous, active_index=self.index,
+            next_index=self.index+1 if self.index+1 < len(self.goals) else None,
+            goal_distance=float(observed_distance), goal_threshold=float(self.thresholds[self.index]),
+            next_goal_threshold=float(self.thresholds[self.index+1]) if self.index+1 < len(self.goals) else None,
+            switches=switches, candidates=n, generated_blocks=HORIZON, execute_blocks=self.chunk['length'],
+            planned=planned, chunk_block=chunk_block, imagined_blocks=self.planning_horizon,
+            hold_streak=self.hold_streak, hold_exit_streak=self.hold_exit_streak,
+            hold_latched=self.hold_latched, hold_entered=hold_entered, hold_exited=hold_exited,
+            calls=calls, **choice,
+            timings_s=dict(encoder=encoded_at-start, policy=policy_s, predictor=predictor_s))
+        if self.mode in BRANCH_MODES:
+            self.last_trace['oracle_realized_block1_error'] = realized
+            self.last_trace['timings_s']['oracle'] = oracle_s
+        self._sync()
+        self.last_trace['timings_s']['total'] = time.perf_counter()-start
+        self.decision += 1
+        return block
+
+    def _plan(self, z, active):
+        """Sample the candidates and pick one: raw and normalized chunks [N,16,125], pick, trace fields, calls and
+        the policy, predictor and oracle seconds."""
         n = self.candidates
         current = ((z-self.z_mean)/self.z_std)[None, None].expand(n, 1, -1)
         goal = ((active-self.z_mean)/self.z_std)[None, None].expand(n, 1, -1)
+        oracle_s = None
         self._sync()
         policy_start = time.perf_counter()
         with self._autocast():
@@ -553,7 +616,7 @@ class GoalActorAgent:
                 drop_risk = self.risk_probe(imagined.float(), active, z)
                 calls['risk_probe'] = 1
                 risk_active = self.mode not in FINAL_GATED_RISK or self.index == len(self.goals)-1
-            selection = select_candidate(distances, self.mode, self.thresholds[self.index],
+            selection = select_candidate(distances, self.select_mode, self.thresholds[self.index],
                                          next_distances, next_threshold, hold_active=self.hold_latched,
                                          first_block_actions=raw[:, 0], drop_risk=drop_risk,
                                          risk_active=risk_active)
@@ -566,34 +629,4 @@ class GoalActorAgent:
                 choice, oracle_calls, oracle_s = self._branch_log(raw, normalized, active, selected, choice,
                                                                   distances, imagined)
                 calls.update(oracle_calls)
-        block = raw[selected, 0].reshape(STRIDE, RAW_ACTION_DIM).cpu().numpy().copy()
-        if self.encoder.cfg.context > 1:
-            self.executed = (self.executed+[normalized[selected, 0].clone()])[-(self.encoder.cfg.context-1):]
-        if self.mode in DISTILL_MODES:
-            self.history = (self.history+[normalized[selected, 0].float().clone()])[-self.policy.ACTIONS:]
-            if self.policy.FRAMES:
-                self.past_frames = (self.past_frames+[z.float().clone()])[-self.policy.FRAMES:]
-            # Self-imitation record: the observed frame latent (float16, like the latent cache) and the raw
-            # clipped block returned for execution, in cache layout.
-            self.trajectory_latents.append(z.float().cpu().numpy().astype(np.float16))
-            self.trajectory_actions.append(raw[selected, 0].float().cpu().numpy().copy())
-        for key, count in calls.items():
-            self.total_calls[key] += count
-        self.last_trace = dict(
-            decision=self.decision, mode=self.mode, active_index_before=previous, active_index=self.index,
-            next_index=self.index+1 if self.index+1 < len(self.goals) else None,
-            goal_distance=float(observed_distance), goal_threshold=float(self.thresholds[self.index]),
-            next_goal_threshold=float(self.thresholds[self.index+1]) if self.index+1 < len(self.goals) else None,
-            switches=switches, candidates=n, generated_blocks=HORIZON, execute_blocks=1,
-            imagined_blocks=self.planning_horizon,
-            hold_streak=self.hold_streak, hold_exit_streak=self.hold_exit_streak,
-            hold_latched=self.hold_latched, hold_entered=hold_entered, hold_exited=hold_exited,
-            calls=calls, **choice,
-            timings_s=dict(encoder=encoded_at-start, policy=policy_end-policy_start, predictor=predictor_s))
-        if self.mode in BRANCH_MODES:
-            self.last_trace['oracle_realized_block1_error'] = realized
-            self.last_trace['timings_s']['oracle'] = oracle_s
-        self._sync()
-        self.last_trace['timings_s']['total'] = time.perf_counter()-start
-        self.decision += 1
-        return block
+        return raw, normalized, selected, choice, calls, policy_end-policy_start, predictor_s, oracle_s

@@ -628,6 +628,181 @@ class FrameHistoryAgentTests(unittest.TestCase):
 
 
 @unittest.skipIf(torch is None, 'torch is not installed')
+class ChunkExecutionTests(unittest.TestCase):
+    """<D1-RANDOM or D-32>-X<k>: the base mode's sample and pick, then k blocks of the pick before the next sample.
+
+    -XMIN: k is the pick's nearest imagined block under the D-32 rule (D1-RANDOM-XMIN scores its one sample)."""
+
+    def setUp(self):
+        import types
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.wm_path = Path(self.temp.name)/'wm.pt'
+        self.wm_path.write_bytes(b'mocked weights')
+
+        class Policy(torch.nn.Module):
+            ACTIONS, FRAMES = 3, 0
+
+            def __init__(self):
+                super().__init__()
+                self.weight = torch.nn.Parameter(torch.ones(1))
+                self.cfg = types.SimpleNamespace(latent_dim=2, action_dim=125, context=4, horizon=16)
+                self.received = []
+
+            def sample(self, current, goal, history, valid, *, init, steps, n_steps, generator):
+                self.received.append(dict(n=len(current), history=history.clone(), valid=valid.clone(), init=init))
+                # Candidate c, block b of sample s (from 1) is c/100 + b/1000 + s/10: every executed block is unique.
+                c = torch.arange(len(current)).float()[:, None, None]/100
+                b = torch.arange(16).float()[None, :, None]/1000
+                return (c+b+len(self.received)/10).expand(-1, -1, 125).clone()
+
+        class WM(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.weight = torch.nn.Parameter(torch.ones(1))
+                self.cfg = types.SimpleNamespace(dim=2, action_dim=125, context=3, proprio_dim=0)
+                self.action_encoder = torch.nn.Identity()
+                self.rollouts = []
+                self.near = []   # per rollout: the only block at which the pick reaches the goal (XMIN tests)
+
+            def encode(self, frames):
+                red = frames[:, :, 0, 0, 0].float()
+                return torch.stack([red, torch.zeros_like(red)], -1)
+
+            def rollout(self, context, actions, steps):
+                self.rollouts.append((context.shape, actions.shape, steps))
+                prediction = torch.full((len(context), steps, 2), 50.)
+                pick = min(7, len(context)-1)
+                prediction[pick, :, 1] = 0.
+                if self.near:
+                    # The pick is the closest candidate at every block and reaches the goal [30, 0] at one block.
+                    prediction[pick, :, 0] = 40.
+                    prediction[pick, self.near.pop(0)-1, 0] = 30.
+                else:
+                    prediction[pick, :, 0] = 30.                    # candidate 7 reaches the goal [30, 0]
+                return prediction
+
+        self.policy, self.wm = Policy(), WM()
+        info = dict(encoder=str(self.wm_path), z_mean=[0., 0.], z_std=[1., 1.],
+                    action_mean=[0.]*125, action_std=[1.]*125)
+        patches = [mock.patch('assignment.training.training.distill_policy.load_v3_policy',
+                              return_value=(self.policy, info)),
+                   mock.patch('assignment.training.planning.goal_actor.load_model',
+                              return_value=(self.wm, dict(action_mean=[0.]*25, action_std=[1.]*25)))]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    @staticmethod
+    def frame(value):
+        return np.full((1, 1, 3), value, np.uint8)
+
+    def run_agent(self, mode, steps):
+        # Observed frames are red 1, 2, ...: the first goal (red 30) stays active through step 14.
+        from assignment.training.planning.goal_actor import GoalActorAgent
+        agent = GoalActorAgent('v3.pt', 'cpu', mode=mode, world_model=self.wm_path)
+        agent.reset(np.stack([self.frame(30), self.frame(60)]), self.frame(0), seed=4)
+        blocks, traces = [], []
+        for k in range(steps):
+            blocks.append(agent.step(self.frame(k+1)))
+            traces.append(agent.last_trace)
+        return agent, blocks, traces
+
+    def test_modes_inherit_the_base_sample_and_selection(self):
+        from assignment.training.planning.variants import CANDIDATES, DISTILL_DIRECT_MODES, DISTILL_MODES, MODES
+        for k in (2, 4, 8, 16):
+            for base in ('D1-RANDOM', 'D-32'):
+                mode = f'{base}-X{k}'
+                self.assertIn(mode, MODES)
+                self.assertEqual((CANDIDATES[mode], DISTILL_MODES[mode]), (CANDIDATES[base], DISTILL_MODES[base]))
+                self.assertEqual(mode in DISTILL_DIRECT_MODES, base in DISTILL_DIRECT_MODES)
+        for base in ('D1-RANDOM', 'D-32'):
+            mode = f'{base}-XMIN'
+            self.assertIn(mode, MODES)
+            self.assertEqual((CANDIDATES[mode], DISTILL_MODES[mode]), (CANDIDATES[base], DISTILL_MODES[base]))
+            self.assertNotIn(mode, DISTILL_DIRECT_MODES)                    # both roll out the WM
+
+    def test_d32_xmin_executes_through_the_nearest_imagined_block_of_the_pick(self):
+        self.wm.near = [3, 8, 1]                     # then the default: the pick is at the goal from block 1
+        agent, blocks, traces = self.run_agent('D-32-XMIN', 13)
+        lengths = [3, 8, 1, 1]
+        self.assertEqual([t['planned'] for t in traces], sum(([True]+[False]*(k-1) for k in lengths), []))
+        self.assertEqual([t['chunk_block'] for t in traces], sum((list(range(k)) for k in lengths), []))
+        self.assertEqual([t['execute_blocks'] for t in traces], sum(([k]*k for k in lengths), []))
+        plans = [t for t in traces if t['planned']]
+        self.assertEqual([t['candidate_nearest_block'][7] for t in plans], lengths)
+        self.assertEqual({t['selected_candidate'] for t in traces}, {7})
+        self.assertEqual({t['selection_rule'] for t in plans}, {'active_min'})
+        self.assertEqual(len(self.wm.rollouts), 4)
+        self.assertEqual(len(self.policy.received), 4)
+        expected = [(.07+b/1000+(s+1)/10) for s, k in enumerate(lengths) for b in range(k)]
+        for block, value in zip(blocks, expected):
+            np.testing.assert_allclose(block, np.full((5, 25), value), atol=1e-6)
+
+    def test_d1_random_xmin_scores_its_single_sample_only_for_the_length(self):
+        self.wm.near = [5, 2]
+        agent, blocks, traces = self.run_agent('D1-RANDOM-XMIN', 8)
+        self.assertEqual([t['planned'] for t in traces], [True]+[False]*4+[True, False, True])
+        self.assertEqual([r['n'] for r in self.policy.received], [1, 1, 1])
+        self.assertEqual({r['init'] for r in self.policy.received}, {'random'})
+        self.assertEqual(self.wm.rollouts[0], (torch.Size([1, 1, 2]), torch.Size([1, 16, 125]), 16))
+        self.assertEqual(agent.total_calls['predictor'], 48)
+        plans = [t for t in traces if t['planned']]
+        self.assertEqual([(t['candidates'], t['selected_candidate'], t['execute_blocks']) for t in plans],
+                         [(1, 0, 5), (1, 0, 2), (1, 0, 1)])
+        expected = [b/1000+(s+1)/10 for s, k in enumerate([5, 2, 1]) for b in range(k)]
+        for block, value in zip(blocks, expected):
+            np.testing.assert_allclose(block, np.full((5, 25), value), atol=1e-6)
+
+    def test_d32_x4_executes_four_blocks_of_the_wm_pick_per_sample(self):
+        agent, blocks, traces = self.run_agent('D-32-X4', 9)
+        self.assertEqual(len(self.policy.received), 3)                       # samples at steps 0, 4 and 8
+        self.assertEqual([t['planned'] for t in traces], [True, False, False, False]*2+[True])
+        self.assertEqual([t['chunk_block'] for t in traces], [0, 1, 2, 3]*2+[0])
+        self.assertEqual({t['selected_candidate'] for t in traces}, {7})
+        self.assertEqual([t['selection_rule'] for t in traces[:2]], ['active_min', 'chunk'])
+        self.assertEqual([t['calls']['predictor'] for t in traces[:5]], [16, 0, 0, 0, 16])
+        self.assertEqual([t['candidates'] for t in traces[:2]], [32, 0])
+        self.assertEqual({t['execute_blocks'] for t in traces}, {4})
+        for k, block in enumerate(blocks):
+            np.testing.assert_allclose(block, np.full((5, 25), .07+(k % 4)/1000+(k//4+1)/10), atol=1e-6)
+        # The second sample sees the last three executed blocks (blocks 1..3 of the first pick) ...
+        torch.testing.assert_close(self.policy.received[1]['history'][0, :, 0], .07+torch.tensor([1, 2, 3])/1000+.1)
+        self.assertEqual(self.policy.received[1]['valid'][0].tolist(), [True]*3)
+        # ... and the WM context is the last three observed frames with the two blocks executed between them.
+        self.assertEqual(len(self.wm.rollouts), 3)
+        self.assertEqual(self.wm.rollouts[1], (torch.Size([32, 3, 2]), torch.Size([32, 18, 125]), 16))
+        self.assertEqual(agent.total_calls['policy'], 3)
+        self.assertEqual(agent.total_calls['encoder'], 9)
+        # The self-imitation record holds every executed block.
+        np.testing.assert_allclose(np.stack(agent.trajectory_actions), np.stack(blocks).reshape(9, 125), atol=1e-6)
+
+    def test_d1_random_x16_runs_whole_chunks_without_the_wm(self):
+        agent, blocks, traces = self.run_agent('D1-RANDOM-X16', 17)
+        self.assertEqual([r['n'] for r in self.policy.received], [1, 1])
+        self.assertEqual({r['init'] for r in self.policy.received}, {'random'})
+        self.assertEqual(self.wm.rollouts, [])
+        self.assertEqual(agent.total_calls['predictor'], 0)
+        self.assertEqual([t['planned'] for t in traces], [True]+[False]*15+[True])
+        for k, block in enumerate(blocks):
+            np.testing.assert_allclose(block, np.full((5, 25), (k % 16)/1000+(k//16+1)/10), atol=1e-6)
+        agent.reset(np.stack([self.frame(30), self.frame(60)]), self.frame(0), seed=4)
+        agent.step(self.frame(1))
+        self.assertTrue(agent.last_trace['planned'])                          # reset drops the chunk
+
+    def test_base_modes_still_sample_every_block(self):
+        for mode, samples in (('D1-RANDOM', 3), ('D-32', 3)):
+            self.policy.received.clear()
+            _, blocks, traces = self.run_agent(mode, 3)
+            self.assertEqual(len(self.policy.received), samples)
+            self.assertEqual([(t['planned'], t['chunk_block'], t['execute_blocks']) for t in traces],
+                             [(True, 0, 1)]*3)
+            pick = 7 if mode == 'D-32' else 0
+            for k, block in enumerate(blocks):
+                np.testing.assert_allclose(block, np.full((5, 25), pick/100+(k+1)/10), atol=1e-6)
+
+
+@unittest.skipIf(torch is None, 'torch is not installed')
 class DEndTests(unittest.TestCase):
     def test_d32_end_picks_the_closest_final_latent_like_the_baseline(self):
         from assignment.training.planning.goal_actor import select_candidate

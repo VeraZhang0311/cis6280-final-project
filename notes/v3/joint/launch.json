@@ -1,0 +1,187 @@
+{
+  "schema": "v3-joint-launch-v1",
+  "status": "trained (both arms COMPLETED); closed loop of both final/ pairs COMPLETED; control best/ supplement CANCELLED (only step 20,000 is used)",
+  "branch": "tianzi/v3.0-distillation",
+  "base_commit": "7486d83",
+  "workspace": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01",
+  "workspace_source": "git archive (core.autocrlf=false) of the working tree (*.docx excluded)",
+  "unit_tests": "tests/test_joint_finetune.py 13/13 on the GRASP login node (extraction, pixel batches against SuccessHistoryData, rollout targets and masks, differentiable rollout = StackJEPA.rollout, intent gradient routing, Gaussian and beta-NLL, BatchNorm statistics, deployable pairs, resume reproduces the uninterrupted run)",
+  "frames": {
+    "job": "1587744",
+    "command": "sbatch -p batch --qos=normal --export=ALL,TASK_ROOT=<workspace> -o logs/v3-frames-%j.out scripts/extract_v3_frames.sbatch",
+    "source": "huggingface dataset YongYong/cis6280-stack-datasets-v2, bc-noise-4cube-20k, 40 tar shards (187 GB), downloaded one at a time and deleted after reading",
+    "output": "dataset/v3-frames: frames.u8 (1,238,547 x 128 x 256 x 3, 121.8 GB, about 29 GB on ZFS), frames.json, COMPLETE",
+    "episodes": "4,136 (3,652 train, 484 val): split train/val, sigma <= 0.04, placed == 4; frames 0..n, n = min(control_steps//5, length-1)",
+    "state": "COMPLETED in 00:13:48, all episodes passed the RGB-step, length and exact-action checks",
+    "encoder_check": {
+      "job": "1587821",
+      "output": "outputs/planning/v3/frames-check.json",
+      "result": "4,096 random frames re-encoded with frozen smwm-c3: cosine >= 0.99989, max abs 0.016, nearest cached latent is the same frame for all"
+    }
+  },
+  "diagnostics": {
+    "teacher_forced_smoke": "1587822 (cancelled after step 100): SMWM teacher-forced loss on all three predictor positions degraded the 16-block rollout 6x",
+    "wm_positions": "1587830: smwm-c3 model.pt (stage-4 finetune of pretrain.pt) teacher-forced error 0.105 / 0.092 / 0.0008 at positions 0 / 1 / 2 (BatchNorm eval)",
+    "smoke_runs": {
+      "1587843": "intent weight 1, plain NLL, 600 steps, warmup 200: latent variance 0.17 -> 0.40-0.51, rank 42 -> 34-38, rollout-16 error 3x",
+      "1587889": "control, 600 steps: stable, rollout-16 error 0.021 -> 0.0072",
+      "1587920": "intent weight 1, beta 0.5: latent variance 0.48 at step 200 (stopped)",
+      "1587921": "intent weight 1, beta 1: latent variance 0.45 (flat after step 200), rollout-16 0.016, ranking 0.996, actor = control"
+    }
+  },
+  "training": {
+    "script": "scripts/train_joint.sbatch",
+    "command": "sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 --open-mode=append -o logs/train-joint-intent<I>-%j.log --export=ALL,TASK_ROOT=<workspace>,INTENT=<I>,RUN_NAME=joint-intent<I>-s0 scripts/train_joint.sbatch",
+    "arms": {
+      "joint-intent0-s0": {
+        "job": "1588017",
+        "intent_weight": 0,
+        "note": "control: the intent head trains on detached latents (beta-NLL, beta 1)",
+        "state": "COMPLETED in 11:37:42",
+        "best": "step 15,000 (val actor 0.17158 vs 0.17163 at step 0)",
+        "final_sha256": {
+          "actor": "a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184",
+          "wm": "8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619"
+        },
+        "final_val": {
+          "actor": 0.1718,
+          "mse_zero_first": 0.0547,
+          "inverse": 0.0308,
+          "intent_probe_nll": -0.215,
+          "intent_probe_mse": 0.105,
+          "latent_var": 0.131,
+          "effective_rank": 42.1,
+          "rollout_16": 0.0049
+        }
+      },
+      "joint-intent1-s0": {
+        "job": "1588030 (resubmitted from 1588018 with 8 CPUs and 6 loader workers while every L40 was busy)",
+        "intent_weight": 1,
+        "note": "the intent beta-NLL (beta 1) shapes the encoder",
+        "state": "COMPLETED in 11:48:14",
+        "best": "step 0 (the frozen reference; not evaluated)",
+        "final_sha256": {
+          "actor": "8d7a1f12e5610013a9955e6dfdc336f3417e08fc4f76537737166002eb41d759",
+          "wm": "71dbad7592f4fa4c5602d7e9089c8e0f1bef034533037c91ff8800c87db64931"
+        },
+        "final_val": {
+          "actor": 0.1721,
+          "mse_zero_first": 0.0555,
+          "inverse": 0.0338,
+          "intent_nll": -0.454,
+          "intent_mse": 0.071,
+          "latent_var": 0.22,
+          "effective_rank": 48.6,
+          "rollout_16": 0.0101
+        }
+      }
+    },
+    "init": {
+      "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt (sha256 26590118...)",
+      "actor": "checkpoints/v3fh-s0/best.pt (sha256 7f579662..., step 42,000)"
+    },
+    "recipe": "20,000 steps, batch 256 (microbatch 64), 9 frames per sample (H = 4), warmup 1,000 + cosine; LR encoder 3e-5, world model 1e-4, intent head 1e-4, actor 3e-4; EMA 0.999; BatchNorm eval; separate unit clipping (actor, world-model side); seed 0 (same batches in both arms)",
+    "losses": "actor FM + 4-block rollout MSE from the full context + inverse dynamics + intent_weight x beta-NLL intent",
+    "selection": "best/ = EMA with the lowest validation actor FM loss over step 0 and every 1,000 steps (earliest on ties); final/ = step 20,000",
+    "compared_checkpoint": "final/ of both arms (decided 2026-12-03 by the user, before any closed-loop result: best/ was still step 0 = the frozen reference at control step 2,000 and intent step 1,000); best/ only as a supplement if it ends after step 0",
+    "expected_runtime": "about 11 h each on one L40 (0.52 steps/s in the smoke runs)",
+    "step0_val": {
+      "actor": 0.1716,
+      "mse_zero_first": 0.0513,
+      "inverse": 0.0398,
+      "intent_probe_nll": 1.099,
+      "latent_var": 0.166,
+      "effective_rank": 42.1,
+      "rollout_16": 0.0209
+    }
+  },
+  "deployment_smoke": {
+    "job": "1588031",
+    "plan": "outputs/diag/eval-plan-smoke2-intent1-beta1.json (the beta 1 smoke final/ pair)",
+    "result": "SMOKE=1: D1-RANDOM, D-32 and D-32-END ran 100 control steps each without error"
+  },
+  "reference_eval": {
+    "job": "1588020",
+    "plan": "notes/v3/joint/eval-plan-ref.json (sha256 8fcd5699...)",
+    "output": "outputs/planning/v3/joint-ref",
+    "state": "COMPLETED in 2:21:41",
+    "result": "300 episodes per group; mean final boxes D1-RANDOM 2.523, D-32 2.487, D-32-END 2.360"
+  },
+  "evaluation_plan": "notes/v3/joint/make_plans.py writes one frozen plan per model (reference, intent0, intent1): 100 val scenes x sample seeds 0/2/3, groups D1-RANDOM, D-32, D-32-END, joint pairs from --folder final, run with scripts/evaluate_v3_plan.sbatch; compare with notes/v3/joint/compare.py",
+  "closed_loop": {
+    "command": "sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 --cpus-per-task=20 --open-mode=append -o logs/eval-joint-<plan>-%j.log --export=ALL,TASK_ROOT=<workspace>,PLAN=notes/v3/joint/eval-plan-<plan>.json scripts/evaluate_v3_plan.sbatch",
+    "plans": {
+      "intent0-s0": {
+        "job": "1592255",
+        "sha256": "3504d9821e2feed8e6d457732ee15ba2c32ce76ccc384b85b428653287fb8b6c",
+        "output": "outputs/planning/v3/joint-intent0-s0",
+        "role": "primary (control final/)",
+        "state": "COMPLETED in 2:21:39"
+      },
+      "intent1-s0": {
+        "job": "1592256",
+        "sha256": "3931c5690937ffa28dfa11c892bc52a4192fbe3ba1b65e32e8f1a730062a6705",
+        "output": "outputs/planning/v3/joint-intent1-s0",
+        "role": "primary (intent final/)",
+        "state": "COMPLETED in 2:22:15"
+      },
+      "intent0-s0-best": {
+        "job": "1592257",
+        "sha256": "c894f9e303dd107dd43e71da527a41a901b9cf7098804ad43a2668f2a0f9428b",
+        "output": "outputs/planning/v3/joint-intent0-s0-best",
+        "role": "supplement (control best/, step 15,000), cancelled: only final/ (step 20,000) is used",
+        "state": "CANCELLED by the user's choice on 2026-12-04 after 13:52 (170 of 300 D1-RANDOM episodes; partial output not used)"
+      }
+    },
+    "compare": "python notes/v3/joint/compare.py --ref outputs/planning/v3/joint-ref --intent0 outputs/planning/v3/joint-intent0-s0 --intent1 outputs/planning/v3/joint-intent1-s0 --out outputs/planning/v3/joint-compare-final.json",
+    "compare_final": {
+      "command": "python notes/v3/joint/compare.py --ref outputs/planning/v3/joint-ref --intent0 outputs/planning/v3/joint-intent0-s0 --intent1 outputs/planning/v3/joint-intent1-s0 --out outputs/planning/v3/joint-compare-final.json",
+      "mean_final_boxes": {
+        "ref": {
+          "D1-RANDOM": 2.523,
+          "D-32": 2.487,
+          "D-32-END": 2.36
+        },
+        "intent0-s0": {
+          "D1-RANDOM": 2.547,
+          "D-32": 2.49,
+          "D-32-END": 2.467
+        },
+        "intent1-s0": {
+          "D1-RANDOM": 2.157,
+          "D-32": 2.087,
+          "D-32-END": 1.913
+        }
+      },
+      "paired_final_boxes": {
+        "intent0 - ref": {
+          "D1-RANDOM": "+0.023 [-0.143, +0.193]",
+          "D-32": "+0.003 [-0.183, +0.197]",
+          "D-32-END": "+0.107 [-0.043, +0.263]"
+        },
+        "intent1 - ref": {
+          "D1-RANDOM": "-0.367 [-0.610, -0.130]",
+          "D-32": "-0.400 [-0.640, -0.167]",
+          "D-32-END": "-0.447 [-0.667, -0.230]"
+        },
+        "intent1 - intent0": {
+          "D1-RANDOM": "-0.390 [-0.610, -0.177]",
+          "D-32": "-0.403 [-0.657, -0.160]",
+          "D-32-END": "-0.553 [-0.760, -0.357]"
+        },
+        "D-32 - D1-RANDOM": {
+          "ref": "-0.037 [-0.193, +0.130]",
+          "intent0": "-0.057 [-0.223, +0.107]",
+          "intent1": "-0.070 [-0.243, +0.107]"
+        },
+        "D-32-END - D1-RANDOM": {
+          "ref": "-0.163 [-0.340, +0.010]",
+          "intent0": "-0.080 [-0.217, +0.060]",
+          "intent1": "-0.243 [-0.413, -0.080]"
+        }
+      },
+      "summary": "control final/ = reference (all intervals include 0); intent final/ about 0.4 boxes worse in every group (peak boxes fall as much; success unchanged); D-32 does not beat D1-RANDOM in any pair",
+      "chunk_pair": "intent0-s0 (pooled D1-RANDOM + D-32 mean final 2.5183 vs 2.1217 for intent1-s0, 600 episodes each)"
+    }
+  }
+}

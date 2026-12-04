@@ -13,8 +13,8 @@ import numpy as np
 
 from assignment.training.planning.evaluate import scene_goal_frames
 from assignment.training.planning.variants import (
-    BRANCH_LOG_MODES, BRANCH_MODES, CANDIDATES, DISTILL_DIRECT_MODES, DISTILL_MODES, MODES, PLANNING_HORIZONS,
-    RISK_MODES, RISK_PROBE_SLOT, RISK_WEIGHTS, TRAJECTORY_SPECS,
+    BRANCH_LOG_MODES, BRANCH_MODES, CANDIDATES, DISTILL_DIRECT_MODES, DISTILL_MODES, EXECUTE_MODES, MODES,
+    PLANNING_HORIZONS, RISK_MODES, RISK_PROBE_SLOT, RISK_WEIGHTS, TRAJECTORY_SPECS,
 )
 
 _agents = {}
@@ -203,7 +203,8 @@ def run_episode(job):
                       lookahead_applicable=sum(trace['eligible'] is not None for trace in traces),
                       eligible_nonempty=sum(bool(trace['eligible']) and any(trace['eligible']) for trace in traces),
                       lookahead_used=sum(trace['lookahead_used'] for trace in traces),
-                      decisions=len(traces), video='video.mp4' if job['video'] else None,
+                      decisions=len(traces), plans=sum(trace['planned'] for trace in traces),
+                      video='video.mp4' if job['video'] else None,
                       runtime=dict(device=str(agent.device), dtype=str(agent._amp_dtype),
                                    gpu=(torch.cuda.get_device_name(agent.device)
                                         if agent.device.type == 'cuda' else None),
@@ -593,6 +594,14 @@ def main(argv=None):
                                                  'BRANCH_LOG branches and branches.npz for its 32 candidates'),
                                 D_32_END=('the D-32 candidates ranked like the course baseline planner: smallest '
                                           'imagined distance to the active goal at the last block (16), earliest tie'),
+                                D_execute=('<D1-RANDOM or D-32>-X<k>: the base mode\'s sample and pick, but blocks '
+                                           '1..k of the picked chunk are executed before the next sample (open '
+                                           'loop); every block\'s frame is still observed (goal index, actor '
+                                           'history, WM context). <base>-XMIN: k is the pick\'s nearest imagined '
+                                           'block (1..16, earliest tie) under the D-32 rule; D1-RANDOM-XMIN has the '
+                                           'WM roll out its one sample for that. decisions counts executed blocks, '
+                                           'plans counts samples'),
+                                execute_modes=EXECUTE_MODES,
                                 D_actor_history=('v3: the last three executed blocks; v3-FH: the latents of the last '
                                                  'three observed frames and the last eight executed blocks (see '
                                                  'actor_interface)'),
