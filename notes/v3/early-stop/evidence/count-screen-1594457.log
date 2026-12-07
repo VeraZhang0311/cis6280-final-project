@@ -1,0 +1,39 @@
+SLURM_JOB_ID=1594457 NODE=al-l40s-0.grasp.maas RESTART_COUNT=0 PHASE=count
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+606ff3b9d35027ed3ee04d3a2e455b5a24de484676d29faa3dd4042580417ab4  outputs/planning/v3/early-stop/screen/scorer.pt
+loaded 100/1268 episodes, 17 s
+loaded 200/1268 episodes, 34 s
+loaded 300/1268 episodes, 51 s
+loaded 400/1268 episodes, 68 s
+loaded 500/1268 episodes, 84 s
+loaded 600/1268 episodes, 101 s
+loaded 700/1268 episodes, 118 s
+loaded 800/1268 episodes, 135 s
+loaded 900/1268 episodes, 151 s
+loaded 1000/1268 episodes, 168 s
+loaded 1100/1268 episodes, 185 s
+loaded 1200/1268 episodes, 202 s
+loaded 1268/1268 episodes, 214 s
+loaded 100/259 episodes, 17 s
+loaded 200/259 episodes, 33 s
+loaded 259/259 episodes, 43 s
+cv count probe {"accuracy": 0.9598963660865673, "per_count": {"0": 0.9774289350869749, "1": 0.9505290405860987, "2": 0.9530294155928674, "3": 0.9725777777777778, "4": 0.576530612244898}, "group_accuracy": 0.9680840946993156}
+cv uniform 0.2 taus [0.2, 0.2, 0.2]: final cons +0.039 opt +0.039 peak -0.039 success -0.002 stops 471 by count {'0': 20, '1': 111, '2': 192, '3': 145, '4': 3} helped 60 hurt 24
+cv chosen      taus [0.6, 0.2, 0.2]: final cons +0.048 opt +0.048 peak -0.029 success -0.002 stops 361 by count {'0': 0, '1': 24, '2': 186, '3': 148, '4': 3} helped 56 hurt 13
+cv top [0.6, 0.2, 0.2]: final cons +0.0481 peak -0.029 stops 361
+cv top [0.5, 0.2, 0.2]: final cons +0.0481 peak -0.029 stops 368
+cv top [0.8, 0.2, 0.2]: final cons +0.0473 peak -0.029 stops 355
+cv top [1.0, 0.2, 0.2]: final cons +0.0473 peak -0.029 stops 355
+cv top [None, 0.2, 0.2]: final cons +0.0473 peak -0.029 stops 355
+cv top [0.6, 0.3, 0.2]: final cons +0.0465 peak -0.019 stops 288
+cv top [0.5, 0.3, 0.2]: final cons +0.0465 peak -0.019 stops 295
+cv top [0.4, 0.2, 0.2]: final cons +0.0465 peak -0.030 stops 384
+cv top [0.6, 0.2, 0.1]: final cons +0.0465 peak -0.042 stops 480
+cv top [0.5, 0.2, 0.1]: final cons +0.0465 peak -0.042 stops 487
+frozen {"path": "outputs/planning/v3/early-stop/screen-count/scorer.pt", "sha256": "c56041fb85bc1d74958b4599f52e2ca654f4388e337a4faf3746e5c7714588ee", "tau_by_count": {"1": 0.6, "2": 0.2, "3": 0.2}, "m": 2}
+heldout count probe {"accuracy": 0.9622071050642479, "per_count": {"0": 0.9685882118677818, "1": 0.9541580207501995, "2": 0.9602554369669093, "3": 0.97976011994003, "4": 0.5755813953488372}, "group_accuracy": 0.9734648067981402}
+heldout uniform (info only) taus [0.2, 0.2, 0.2]: final cons +0.081 [0.03474903474903475, 0.13523166023165972] peak -0.035 stops 78 by count {'0': 1, '1': 21, '2': 27, '3': 29, '4': 0}
+heldout count   (info only) taus [0.6, 0.2, 0.2]: final cons +0.073 [0.02702702702702703, 0.1274131274131274] peak -0.027 stops 59 by count {'0': 0, '1': 4, '2': 26, '3': 29, '4': 0}

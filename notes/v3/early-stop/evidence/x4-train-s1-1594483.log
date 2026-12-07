@@ -1,0 +1,38 @@
+SLURM_JOB_ID=1594483 NODE=al-l40s-0.grasp.maas RESTART_COUNT=0 PHASE=x4-collect
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+20/634 episodes, 107 s
+40/634 episodes, 164 s
+60/634 episodes, 219 s
+80/634 episodes, 274 s
+100/634 episodes, 358 s
+120/634 episodes, 425 s
+140/634 episodes, 485 s
+160/634 episodes, 548 s
+180/634 episodes, 624 s
+200/634 episodes, 678 s
+220/634 episodes, 745 s
+240/634 episodes, 814 s
+260/634 episodes, 893 s
+280/634 episodes, 950 s
+300/634 episodes, 1007 s
+320/634 episodes, 1075 s
+340/634 episodes, 1153 s
+360/634 episodes, 1217 s
+380/634 episodes, 1279 s
+400/634 episodes, 1335 s
+420/634 episodes, 1414 s
+440/634 episodes, 1476 s
+460/634 episodes, 1538 s
+480/634 episodes, 1604 s
+500/634 episodes, 1664 s
+520/634 episodes, 1739 s
+540/634 episodes, 1797 s
+560/634 episodes, 1862 s
+580/634 episodes, 1931 s
+600/634 episodes, 1994 s
+620/634 episodes, 2050 s
+634/634 episodes, 2085 s
+{"episodes": 634, "success": 0.3138801261829653, "mean_max_placed": 3.0094637223974763, "mean_final": 2.4037854889589907, "below_peak": 275, "wall_s": 2087}

@@ -4,6 +4,7 @@ Every STRIDE=5 control steps, the front and side wrist cameras are rendered at 1
 with EGL, tiled horizontally into a (128, 256, 3) frame, and passed to the agent, which
 returns the next 5 raw actions. Each --configs entry is a JSON object of agent keyword
 arguments; every (checkpoint, config, sample_seed) tuple writes its own JSON report.
+A config key "early_stop" (a scorer path) wraps the agent in planning/early_stop.StopAgent.
 """
 import argparse
 from collections import Counter
@@ -69,22 +70,29 @@ def init_worker(counter, gpus):
 
 
 def make_agent(kind, checkpoint, world_model, config):
+    """config holds the agent's keyword arguments; the key 'early_stop' (a scorer path) wraps the agent in
+    early_stop.StopAgent instead of being passed on."""
     key = (kind, checkpoint, world_model, json.dumps(config, sort_keys=True))
     if key not in _worker:
         _worker.clear()
         from assignment.training.planning.agent import GoalPlanningAgent, LatentPolicyAgent
         kwargs = dict(config)
+        early_stop = kwargs.pop('early_stop', None)
         if world_model:
             kwargs.setdefault('world_model', world_model)
         if kind == 'df':
-            _worker[key] = LatentPolicyAgent(checkpoint, 'cuda', **kwargs)
+            agent = LatentPolicyAgent(checkpoint, 'cuda', **kwargs)
         elif kind == 'goal':
-            _worker[key] = GoalPlanningAgent(checkpoint, 'cuda', **kwargs)
+            agent = GoalPlanningAgent(checkpoint, 'cuda', **kwargs)
         elif kind in GOAL_ACTOR_KINDS:
             from assignment.training.planning.goal_actor import GoalActorAgent
-            _worker[key] = GoalActorAgent(checkpoint, 'cuda', mode=kind, **kwargs)
+            agent = GoalActorAgent(checkpoint, 'cuda', mode=kind, **kwargs)
         else:
             raise ValueError(kind)
+        if early_stop:
+            from assignment.training.planning.early_stop import StopAgent
+            agent = StopAgent(agent, early_stop, 'cuda')
+        _worker[key] = agent
     return _worker[key]
 
 
@@ -150,6 +158,8 @@ def run_episode(job):
         Path(video).parent.mkdir(parents=True, exist_ok=True)
         write_video(Path(video), [f[None] for f in frames], STRIDE)
     goal_info = dict(goal_index=agent.index, goals=len(goal_frames)) if goal_frames is not None else {}
+    if hasattr(agent, 'stop_record'):
+        goal_info['early_stop'] = agent.stop_record
     return dict(scene_seed=seed, success=success, steps=step+1, max_placed=int(max_placed), **goal_info,
                 final_count=int(info.get('count', 0)), first_placement_step=first_placement, ground_falls=int(ground),
                 grasp_steps=int(touched), lifted_steps=int(lifted), stage_steps=stage_steps, agent_s=round(agent_s, 1),
@@ -157,7 +167,22 @@ def run_episode(job):
 
 
 def tag(config):
-    return '_'.join(f'{k}{v}' for k, v in sorted(config.items())) or 'default'
+    """Report-name tag of a config; an early-stop scorer adds .stop-<its directory>-<its stem>."""
+    config = dict(config)
+    early_stop = config.pop('early_stop', None)
+    out = '_'.join(f'{k}{v}' for k, v in sorted(config.items())) or 'default'
+    if early_stop:
+        out += f'.stop-{Path(early_stop).parent.name}-{Path(early_stop).stem}'
+    return out
+
+
+def sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def main():
@@ -221,6 +246,9 @@ def main():
                                   goals=args.goals and str(args.goals), sample_seed=sample_seed,
                                   seeds=[seeds[0], seeds[-1]], task=task, summary=summary,
                                   wall_s=round(time.time()-t0, 1), episodes=results)
+                    if config.get('early_stop'):
+                        report['early_stop_sha256'] = sha256(config['early_stop'])
+                        report['early_stopped'] = sum(r.get('early_stop') is not None for r in results)
                     out_dir.mkdir(parents=True, exist_ok=True)
                     (out_dir/f'{name}.json').write_text(json.dumps(report, indent=1))
                     print(json.dumps(dict(policy=str(checkpoint), config=config, sample_seed=sample_seed,

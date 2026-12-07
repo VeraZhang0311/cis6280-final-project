@@ -1,0 +1,383 @@
+{
+ "encoder": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+ "uniform_scorer": "outputs/planning/v3/early-stop/screen/scorer.pt",
+ "uniform_scorer_sha256": "606ff3b9d35027ed3ee04d3a2e455b5a24de484676d29faa3dd4042580417ab4",
+ "train_episodes": 1268,
+ "heldout_episodes": 259,
+ "taus": [
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.8,
+  1.0,
+  null
+ ],
+ "m": 2,
+ "cv_count_probe": {
+  "accuracy": 0.9598963660865673,
+  "per_count": {
+   "0": 0.9774289350869749,
+   "1": 0.9505290405860987,
+   "2": 0.9530294155928674,
+   "3": 0.9725777777777778,
+   "4": 0.576530612244898
+  },
+  "group_accuracy": 0.9680840946993156
+ },
+ "cv_top10": [
+  {
+   "taus": [
+    0.6,
+    0.2,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 361,
+   "d_final_opt": 0.0481072555205051,
+   "d_final_cons": 0.0481072555205051,
+   "d_peak": -0.02917981072555209,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 0,
+    "1": 24,
+    "2": 186,
+    "3": 148,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 56,
+   "stopped_hurt_cons": 13
+  },
+  {
+   "taus": [
+    0.5,
+    0.2,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 368,
+   "d_final_opt": 0.0481072555205051,
+   "d_final_cons": 0.0481072555205051,
+   "d_peak": -0.02917981072555209,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 2,
+    "1": 29,
+    "2": 186,
+    "3": 148,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 56,
+   "stopped_hurt_cons": 13
+  },
+  {
+   "taus": [
+    0.8,
+    0.2,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 355,
+   "d_final_opt": 0.04731861198738185,
+   "d_final_cons": 0.04731861198738185,
+   "d_peak": -0.02917981072555209,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 0,
+    "1": 18,
+    "2": 186,
+    "3": 148,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 55,
+   "stopped_hurt_cons": 13
+  },
+  {
+   "taus": [
+    1.0,
+    0.2,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 355,
+   "d_final_opt": 0.04731861198738185,
+   "d_final_cons": 0.04731861198738185,
+   "d_peak": -0.02917981072555209,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 0,
+    "1": 18,
+    "2": 186,
+    "3": 148,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 55,
+   "stopped_hurt_cons": 13
+  },
+  {
+   "taus": [
+    null,
+    0.2,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 355,
+   "d_final_opt": 0.04731861198738185,
+   "d_final_cons": 0.04731861198738185,
+   "d_peak": -0.02917981072555209,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 0,
+    "1": 18,
+    "2": 186,
+    "3": 148,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 55,
+   "stopped_hurt_cons": 13
+  },
+  {
+   "taus": [
+    0.6,
+    0.3,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 288,
+   "d_final_opt": 0.0481072555205051,
+   "d_final_cons": 0.04652996845425905,
+   "d_peak": -0.018927444794952564,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 0,
+    "1": 15,
+    "2": 115,
+    "3": 155,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 48,
+   "stopped_hurt_cons": 9
+  },
+  {
+   "taus": [
+    0.5,
+    0.3,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 295,
+   "d_final_opt": 0.0481072555205051,
+   "d_final_cons": 0.04652996845425905,
+   "d_peak": -0.018927444794952564,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 2,
+    "1": 20,
+    "2": 115,
+    "3": 155,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 48,
+   "stopped_hurt_cons": 9
+  },
+  {
+   "taus": [
+    0.4,
+    0.2,
+    0.2
+   ],
+   "episodes": 1268,
+   "stops": 384,
+   "d_final_opt": 0.04652996845425905,
+   "d_final_cons": 0.04652996845425905,
+   "d_peak": -0.029968454258674893,
+   "d_success": -0.001577287066246047,
+   "stops_by_count": {
+    "0": 5,
+    "1": 43,
+    "2": 186,
+    "3": 147,
+    "4": 3
+   },
+   "stopped_base_success": 5,
+   "stopped_helped_cons": 56,
+   "stopped_hurt_cons": 14
+  },
+  {
+   "taus": [
+    0.6,
+    0.2,
+    0.1
+   ],
+   "episodes": 1268,
+   "stops": 480,
+   "d_final_opt": 0.05126182965299719,
+   "d_final_cons": 0.04652996845425905,
+   "d_peak": -0.04179810725552047,
+   "d_success": -0.007097791798107267,
+   "stops_by_count": {
+    "0": 0,
+    "1": 25,
+    "2": 190,
+    "3": 247,
+    "4": 18
+   },
+   "stopped_base_success": 27,
+   "stopped_helped_cons": 61,
+   "stopped_hurt_cons": 23
+  },
+  {
+   "taus": [
+    0.5,
+    0.2,
+    0.1
+   ],
+   "episodes": 1268,
+   "stops": 487,
+   "d_final_opt": 0.05126182965299719,
+   "d_final_cons": 0.04652996845425905,
+   "d_peak": -0.04179810725552047,
+   "d_success": -0.007097791798107267,
+   "stops_by_count": {
+    "0": 2,
+    "1": 30,
+    "2": 190,
+    "3": 247,
+    "4": 18
+   },
+   "stopped_base_success": 27,
+   "stopped_helped_cons": 61,
+   "stopped_hurt_cons": 23
+  }
+ ],
+ "cv_uniform_0.2": {
+  "taus": [
+   0.2,
+   0.2,
+   0.2
+  ],
+  "episodes": 1268,
+  "stops": 471,
+  "d_final_opt": 0.03943217665615162,
+  "d_final_cons": 0.03943217665615162,
+  "d_peak": -0.03864353312302837,
+  "d_success": -0.001577287066246047,
+  "stops_by_count": {
+   "0": 20,
+   "1": 111,
+   "2": 192,
+   "3": 145,
+   "4": 3
+  },
+  "stopped_base_success": 5,
+  "stopped_helped_cons": 60,
+  "stopped_hurt_cons": 24
+ },
+ "chosen": {
+  "taus": [
+   0.6,
+   0.2,
+   0.2
+  ],
+  "episodes": 1268,
+  "stops": 361,
+  "d_final_opt": 0.0481072555205051,
+  "d_final_cons": 0.0481072555205051,
+  "d_peak": -0.02917981072555209,
+  "d_success": -0.001577287066246047,
+  "stops_by_count": {
+   "0": 0,
+   "1": 24,
+   "2": 186,
+   "3": 148,
+   "4": 3
+  },
+  "stopped_base_success": 5,
+  "stopped_helped_cons": 56,
+  "stopped_hurt_cons": 13
+ },
+ "frozen": {
+  "path": "outputs/planning/v3/early-stop/screen-count/scorer.pt",
+  "sha256": "c56041fb85bc1d74958b4599f52e2ca654f4388e337a4faf3746e5c7714588ee",
+  "tau_by_count": {
+   "1": 0.6,
+   "2": 0.2,
+   "3": 0.2
+  },
+  "m": 2
+ },
+ "heldout_count_probe": {
+  "accuracy": 0.9622071050642479,
+  "per_count": {
+   "0": 0.9685882118677818,
+   "1": 0.9541580207501995,
+   "2": 0.9602554369669093,
+   "3": 0.97976011994003,
+   "4": 0.5755813953488372
+  },
+  "group_accuracy": 0.9734648067981402
+ },
+ "heldout_uniform": {
+  "taus": [
+   0.2,
+   0.2,
+   0.2
+  ],
+  "episodes": 259,
+  "stops": 78,
+  "d_final_opt": 0.08108108108108114,
+  "d_final_cons": 0.08108108108108114,
+  "d_peak": -0.0347490347490349,
+  "d_success": -0.0038610038610038533,
+  "stops_by_count": {
+   "0": 1,
+   "1": 21,
+   "2": 27,
+   "3": 29,
+   "4": 0
+  },
+  "stopped_base_success": 1,
+  "stopped_helped_cons": 15,
+  "stopped_hurt_cons": 3,
+  "d_final_cons_ci": [
+   0.03474903474903475,
+   0.13523166023165972
+  ]
+ },
+ "heldout_count": {
+  "taus": [
+   0.6,
+   0.2,
+   0.2
+  ],
+  "episodes": 259,
+  "stops": 59,
+  "d_final_opt": 0.07335907335907343,
+  "d_final_cons": 0.07335907335907343,
+  "d_peak": -0.027027027027027195,
+  "d_success": -0.0038610038610038533,
+  "stops_by_count": {
+   "0": 0,
+   "1": 4,
+   "2": 26,
+   "3": 29,
+   "4": 0
+  },
+  "stopped_base_success": 1,
+  "stopped_helped_cons": 13,
+  "stopped_hurt_cons": 3,
+  "d_final_cons_ci": [
+   0.02702702702702703,
+   0.1274131274131274
+  ]
+ }
+}

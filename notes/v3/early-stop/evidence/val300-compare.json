@@ -1,0 +1,341 @@
+{
+ "pairs": 900,
+ "scenes": 300,
+ "reports": {
+  "base": [
+   {
+    "file": "final.actor.D1-RANDOM.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+    "code": null,
+    "config": {},
+    "sample_seed": 0,
+    "early_stop_sha256": null,
+    "wall_s": 1517.9
+   },
+   {
+    "file": "final.actor.D1-RANDOM.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+    "code": null,
+    "config": {},
+    "sample_seed": 2,
+    "early_stop_sha256": null,
+    "wall_s": 1498.8
+   },
+   {
+    "file": "final.actor.D1-RANDOM.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+    "code": null,
+    "config": {},
+    "sample_seed": 3,
+    "early_stop_sha256": null,
+    "wall_s": 1526.4
+   }
+  ],
+  "uniform": [
+   {
+    "file": "final.actor.D1-RANDOM.default.stop-uniform-scorer.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+    "code": null,
+    "config": {
+     "early_stop": "/mnt/projects/ll/tianzizh/cis6280-v3-early-stop-20261206-01/checkpoints/early-stop/uniform/scorer.pt"
+    },
+    "sample_seed": 0,
+    "early_stop_sha256": "606ff3b9d35027ed3ee04d3a2e455b5a24de484676d29faa3dd4042580417ab4",
+    "wall_s": 1513.8
+   },
+   {
+    "file": "final.actor.D1-RANDOM.default.stop-uniform-scorer.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+    "code": null,
+    "config": {
+     "early_stop": "/mnt/projects/ll/tianzizh/cis6280-v3-early-stop-20261206-01/checkpoints/early-stop/uniform/scorer.pt"
+    },
+    "sample_seed": 2,
+    "early_stop_sha256": "606ff3b9d35027ed3ee04d3a2e455b5a24de484676d29faa3dd4042580417ab4",
+    "wall_s": 1499.3
+   },
+   {
+    "file": "final.actor.D1-RANDOM.default.stop-uniform-scorer.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+    "code": null,
+    "config": {
+     "early_stop": "/mnt/projects/ll/tianzizh/cis6280-v3-early-stop-20261206-01/checkpoints/early-stop/uniform/scorer.pt"
+    },
+    "sample_seed": 3,
+    "early_stop_sha256": "606ff3b9d35027ed3ee04d3a2e455b5a24de484676d29faa3dd4042580417ab4",
+    "wall_s": 1503.9
+   }
+  ],
+  "count": [
+   {
+    "file": "final.actor.D1-RANDOM.default.stop-count-scorer.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+    "code": null,
+    "config": {
+     "early_stop": "/mnt/projects/ll/tianzizh/cis6280-v3-early-stop-20261206-01/checkpoints/early-stop/count/scorer.pt"
+    },
+    "sample_seed": 0,
+    "early_stop_sha256": "c56041fb85bc1d74958b4599f52e2ca654f4388e337a4faf3746e5c7714588ee",
+    "wall_s": 1469.4
+   },
+   {
+    "file": "final.actor.D1-RANDOM.default.stop-count-scorer.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+    "code": null,
+    "config": {
+     "early_stop": "/mnt/projects/ll/tianzizh/cis6280-v3-early-stop-20261206-01/checkpoints/early-stop/count/scorer.pt"
+    },
+    "sample_seed": 2,
+    "early_stop_sha256": "c56041fb85bc1d74958b4599f52e2ca654f4388e337a4faf3746e5c7714588ee",
+    "wall_s": 1453.3
+   },
+   {
+    "file": "final.actor.D1-RANDOM.default.stop-count-scorer.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+    "code": null,
+    "config": {
+     "early_stop": "/mnt/projects/ll/tianzizh/cis6280-v3-early-stop-20261206-01/checkpoints/early-stop/count/scorer.pt"
+    },
+    "sample_seed": 3,
+    "early_stop_sha256": "c56041fb85bc1d74958b4599f52e2ca654f4388e337a4faf3746e5c7714588ee",
+    "wall_s": 1462.4
+   }
+  ]
+ },
+ "groups": {
+  "base": {
+   "success": 0.2777777777777778,
+   "peak": 2.922222222222222,
+   "final": 2.38,
+   "reached": {
+    "placed>=1": 0.9855555555555555,
+    "placed>=2": 0.8866666666666667,
+    "placed>=3": 0.6866666666666666,
+    "placed>=4": 0.36333333333333334
+   }
+  },
+  "uniform": {
+   "success": 0.2733333333333333,
+   "peak": 2.8866666666666667,
+   "final": 2.4322222222222223,
+   "reached": {
+    "placed>=1": 0.9844444444444445,
+    "placed>=2": 0.8844444444444445,
+    "placed>=3": 0.6611111111111111,
+    "placed>=4": 0.3566666666666667
+   }
+  },
+  "count": {
+   "success": 0.27444444444444444,
+   "peak": 2.8922222222222222,
+   "final": 2.4355555555555557,
+   "reached": {
+    "placed>=1": 0.9855555555555555,
+    "placed>=2": 0.8866666666666667,
+    "placed>=3": 0.6622222222222223,
+    "placed>=4": 0.35777777777777775
+   }
+  }
+ },
+ "diffs": {
+  "uniform - base": {
+   "final": 0.0522,
+   "final_ci": [
+    0.0233,
+    0.0844
+   ],
+   "peak": -0.0356,
+   "peak_ci": [
+    -0.0511,
+    -0.0222
+   ],
+   "success": -0.0044,
+   "success_ci": [
+    -0.0111,
+    0.0
+   ]
+  },
+  "count - base": {
+   "final": 0.0556,
+   "final_ci": [
+    0.03,
+    0.0867
+   ],
+   "peak": -0.03,
+   "peak_ci": [
+    -0.0444,
+    -0.0178
+   ],
+   "success": -0.0033,
+   "success_ci": [
+    -0.0089,
+    0.0
+   ]
+  },
+  "count - uniform": {
+   "final": 0.0033,
+   "final_ci": [
+    -0.0056,
+    0.0133
+   ],
+   "peak": 0.0056,
+   "peak_ci": [
+    0.0011,
+    0.0111
+   ],
+   "success": 0.0011,
+   "success_ci": [
+    0.0,
+    0.0033
+   ]
+  }
+ },
+ "stops": {
+  "uniform": {
+   "stopped": 322,
+   "by_read_count": {
+    "n/a": {
+     "stops": 322,
+     "helped": 48,
+     "hurt": 12,
+     "net": 52
+    }
+   },
+   "median_step": 1285,
+   "stopped_base_success": 4,
+   "unstopped_same_final": 573,
+   "unstopped": 578
+  },
+  "count": {
+   "stopped": 239,
+   "by_read_count": {
+    "2": {
+     "stops": 137,
+     "helped": 23,
+     "hurt": 7,
+     "net": 18
+    },
+    "3": {
+     "stops": 94,
+     "helped": 22,
+     "hurt": 3,
+     "net": 33
+    },
+    "1": {
+     "stops": 7,
+     "helped": 0,
+     "hurt": 0,
+     "net": 0
+    },
+    "4": {
+     "stops": 1,
+     "helped": 0,
+     "hurt": 0,
+     "net": 0
+    }
+   },
+   "median_step": 1260,
+   "stopped_base_success": 4,
+   "unstopped_same_final": 657,
+   "unstopped": 661
+  }
+ },
+ "per_seed": {
+  "0": {
+   "base": {
+    "success": 0.29,
+    "peak": 2.9966666666666666,
+    "final": 2.5,
+    "reached": {
+     "placed>=1": 0.99,
+     "placed>=2": 0.91,
+     "placed>=3": 0.7333333333333333,
+     "placed>=4": 0.36333333333333334
+    }
+   },
+   "uniform": {
+    "success": 0.2833333333333333,
+    "peak": 2.9566666666666666,
+    "final": 2.533333333333333,
+    "reached": {
+     "placed>=1": 0.99,
+     "placed>=2": 0.9033333333333333,
+     "placed>=3": 0.7066666666666667,
+     "placed>=4": 0.3566666666666667
+    }
+   },
+   "count": {
+    "success": 0.2833333333333333,
+    "peak": 2.966666666666667,
+    "final": 2.5366666666666666,
+    "reached": {
+     "placed>=1": 0.99,
+     "placed>=2": 0.91,
+     "placed>=3": 0.71,
+     "placed>=4": 0.3566666666666667
+    }
+   }
+  },
+  "2": {
+   "base": {
+    "success": 0.32,
+    "peak": 2.97,
+    "final": 2.433333333333333,
+    "reached": {
+     "placed>=1": 0.9866666666666667,
+     "placed>=2": 0.8666666666666667,
+     "placed>=3": 0.7033333333333334,
+     "placed>=4": 0.41333333333333333
+    }
+   },
+   "uniform": {
+    "success": 0.31333333333333335,
+    "peak": 2.92,
+    "final": 2.486666666666667,
+    "reached": {
+     "placed>=1": 0.9833333333333333,
+     "placed>=2": 0.8666666666666667,
+     "placed>=3": 0.67,
+     "placed>=4": 0.4
+    }
+   },
+   "count": {
+    "success": 0.31666666666666665,
+    "peak": 2.9266666666666667,
+    "final": 2.493333333333333,
+    "reached": {
+     "placed>=1": 0.9866666666666667,
+     "placed>=2": 0.8666666666666667,
+     "placed>=3": 0.67,
+     "placed>=4": 0.4033333333333333
+    }
+   }
+  },
+  "3": {
+   "base": {
+    "success": 0.22333333333333333,
+    "peak": 2.8,
+    "final": 2.2066666666666666,
+    "reached": {
+     "placed>=1": 0.98,
+     "placed>=2": 0.8833333333333333,
+     "placed>=3": 0.6233333333333333,
+     "placed>=4": 0.31333333333333335
+    }
+   },
+   "uniform": {
+    "success": 0.22333333333333333,
+    "peak": 2.783333333333333,
+    "final": 2.276666666666667,
+    "reached": {
+     "placed>=1": 0.98,
+     "placed>=2": 0.8833333333333333,
+     "placed>=3": 0.6066666666666667,
+     "placed>=4": 0.31333333333333335
+    }
+   },
+   "count": {
+    "success": 0.22333333333333333,
+    "peak": 2.783333333333333,
+    "final": 2.276666666666667,
+    "reached": {
+     "placed>=1": 0.98,
+     "placed>=2": 0.8833333333333333,
+     "placed>=3": 0.6066666666666667,
+     "placed>=4": 0.31333333333333335
+    }
+   }
+  }
+ }
+}

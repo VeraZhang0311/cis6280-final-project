@@ -10,6 +10,7 @@
 #     --export=ALL,TASK_ROOT=<workspace>,KIND=D-32-X4,POLICY=<actor.pt>,WM=<wm.pt>,GOALS=<goals.npz>,OUT=<dir> \
 #     scripts/evaluate_official.sbatch
 # POLICY_SHA256 / WM_SHA256 / GOALS_SHA256, when set, must match the files.
+# EARLY_STOP=<scorer.pt> (optional, with EARLY_STOP_SHA256) wraps the agent in planning/early_stop.StopAgent.
 set -euo pipefail
 : "${TASK_ROOT:?Set TASK_ROOT to the workspace}"
 : "${KIND:?Set KIND to a GoalActorAgent mode}"
@@ -27,7 +28,9 @@ export OPENBLAS_NUM_THREADS=1
 printf 'SLURM_JOB_ID=%s NODE=%s RESTART_COUNT=%s KIND=%s\n' "${SLURM_JOB_ID:-none}" "${SLURMD_NODENAME:-none}" \
     "${SLURM_RESTART_COUNT:-0}" "$KIND"
 nvidia-smi --query-gpu=name,memory.total --format=csv
-for pair in "POLICY:${POLICY_SHA256:-}" "WM:${WM_SHA256:-}" "GOALS:${GOALS_SHA256:-}"; do
+pairs=("POLICY:${POLICY_SHA256:-}" "WM:${WM_SHA256:-}" "GOALS:${GOALS_SHA256:-}")
+[[ -n "${EARLY_STOP:-}" ]] && pairs+=("EARLY_STOP:${EARLY_STOP_SHA256:-}")
+for pair in "${pairs[@]}"; do
     name=${pair%%:*}; expected=${pair#*:}; file=${!name}
     actual=$(sha256sum "$file" | cut -d' ' -f1)
     echo "$name $file $actual"
@@ -35,6 +38,7 @@ for pair in "POLICY:${POLICY_SHA256:-}" "WM:${WM_SHA256:-}" "GOALS:${GOALS_SHA25
 done
 
 common=("$POLICY" --world-model "$WM" --kind "$KIND" --goals "$GOALS" --gpus 0)
+[[ -n "${EARLY_STOP:-}" ]] && common+=(--configs "{\"early_stop\": \"$EARLY_STOP\"}")
 "$TASK_PYTHON" -u -m assignment.training.planning.evaluate "${common[@]}" \
     --scenes 1 --target-count 4 --horizon 100 --sample-seeds 0 --workers 1 --out-dir "$OUT-smoke"
 exec "$TASK_PYTHON" -u -m assignment.training.planning.evaluate "${common[@]}" \

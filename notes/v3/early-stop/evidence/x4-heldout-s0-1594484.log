@@ -1,0 +1,19 @@
+SLURM_JOB_ID=1594484 NODE=al-l40s-0.grasp.maas RESTART_COUNT=0 PHASE=x4-collect
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+20/259 episodes, 111 s
+40/259 episodes, 169 s
+60/259 episodes, 222 s
+80/259 episodes, 291 s
+100/259 episodes, 364 s
+120/259 episodes, 428 s
+140/259 episodes, 495 s
+160/259 episodes, 550 s
+180/259 episodes, 622 s
+200/259 episodes, 684 s
+220/259 episodes, 760 s
+240/259 episodes, 818 s
+259/259 episodes, 856 s
+{"episodes": 259, "success": 0.3436293436293436, "mean_max_placed": 3.034749034749035, "mean_final": 2.4864864864864864, "below_peak": 106, "wall_s": 858}

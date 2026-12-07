@@ -1,0 +1,30 @@
+SLURM_JOB_ID=1594485 NODE=al-l40s-0.grasp.maas RESTART_COUNT=0 PHASE=x4-screen
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+loaded 100/1268 episodes, 18 s
+loaded 200/1268 episodes, 35 s
+loaded 300/1268 episodes, 52 s
+loaded 400/1268 episodes, 69 s
+loaded 500/1268 episodes, 87 s
+loaded 600/1268 episodes, 104 s
+loaded 700/1268 episodes, 121 s
+loaded 800/1268 episodes, 139 s
+loaded 900/1268 episodes, 156 s
+loaded 1000/1268 episodes, 174 s
+loaded 1100/1268 episodes, 191 s
+loaded 1200/1268 episodes, 208 s
+loaded 1268/1268 episodes, 220 s
+loaded 100/259 episodes, 17 s
+loaded 200/259 episodes, 35 s
+loaded 259/259 episodes, 45 s
+{"train_base": {"final": 2.4779179810725553, "peak": 3.0449526813880126, "success": 0.3272870662460568}, "train_oracle": {"d_final_opt": 0.40930599369085163, "d_final_cons": 0.19164037854889582}, "heldout_base": {"final": 2.4864864864864864, "peak": 3.034749034749035, "success": 0.3436293436293436}, "heldout_oracle": {"d_final_opt": 0.39768339768339755, "d_final_cons": 0.17374517374517362}}
+cv gain    best tau 0.2 m 2: final cons +0.013 opt +0.021 peak -0.061 success +0.001 stops 463/1268
+cv loss    best tau 0.55 m 2: final cons +0.011 opt +0.015 peak -0.025 success -0.002 stops 108/1268
+cv drop16  best tau 0.8 m 1: final cons +0.004 opt +0.008 peak -0.011 success +0.000 stops 35/1268
+chosen {"kind": "gain", "tau": 0.2, "m": 2, "episodes": 1268, "stops": 463, "d_final_opt": 0.021293375394321412, "d_final_cons": 0.013406940063091177, "d_peak": -0.06072555205047303, "d_success": 0.0007886435331230235, "stops_by_count": {"0": 9, "1": 198, "2": 170, "3": 84, "4": 2}, "stopped_base_success": 1, "stopped_helped_cons": 50, "stopped_hurt_cons": 38}
+heldout chosen {"kind": "gain", "tau": 0.2, "m": 2, "episodes": 259, "stops": 62, "d_final_opt": -0.011583011583011338, "d_final_cons": -0.015444015444015413, "d_peak": -0.050193050193050315, "d_success": -0.007722007722007707, "stops_by_count": {"0": 4, "1": 21, "2": 24, "3": 13, "4": 0}, "stopped_base_success": 2, "stopped_helped_cons": 3, "stopped_hurt_cons": 7, "d_final_cons_ci": [-0.0387065637065637, 0.007722007722007722], "d_final_opt_ci": [-0.03861003861003861, 0.015444015444015444], "d_peak_ci": [-0.08117760617760618, -0.023166023166023165], "d_success_ci": [-0.019305019305019305, 0.0]}
+heldout gain    (info only) best tau 0.4 m 1: final cons +0.012 opt +0.012 stops 18
+heldout loss    (info only) best tau 0.65 m 2: final cons +0.008 opt +0.008 stops 8
+heldout drop16  (info only) best tau 0.6 m 2: final cons +0.004 opt +0.004 stops 7
