@@ -1,0 +1,11 @@
+SLURM_JOB_ID=1593837 NODE=kd-l40-0.grasp.maas RESTART_COUNT=0 PHASE=ft-smoke
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa  /mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+71dbad7592f4fa4c5602d7e9089c8e0f1bef034533037c91ff8800c87db64931  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent1-s0/final/wm.pt
+{"episodes": 80, "latent_var": 0.16085903346538544, "train_episodes": 53, "train_drop_events": 21, "train_anchors": 17245, "train_drop": 327, "val_episodes": 27, "val_drop_events": 9, "val_anchors": 8867, "val_drop": 144, "val_eval_anchors": 2048}
+{"step": 0, "data": {"episodes": 80, "latent_var": 0.16085903346538544, "train_episodes": 53, "train_drop_events": 21, "train_anchors": 17245, "train_drop": 327, "val_episodes": 27, "val_drop_events": 9, "val_anchors": 8867, "val_drop": 144, "val_eval_anchors": 2048}, "eval": {"all": {"mean": 0.0027842577546834946, "rel1": 0.00607, "rel4": 0.01193, "rel16": 0.0263}, "drop": {"mean": 0.010419817641377449, "rel1": 0.01058, "rel4": 0.03465, "rel16": 0.11499}, "objective": 0.004693147726356983}}
+{"step": 200, "lr": 5e-05, "sec_per_step": 0.212, "loss": 0.002887909330893308, "loss_drop": 0.0040915906929876655, "h16": 0.0036058648757170885, "grad": 0.07362337124533952, "eval": {"all": {"mean": 0.0021943747997283936, "rel1": 0.00588, "rel4": 0.01064, "rel16": 0.0197}, "drop": {"mean": 0.006611014250665903, "rel1": 0.00887, "rel4": 0.02759, "rel16": 0.06067}, "objective": 0.003298534662462771}, "saved": true}
+{"step": 400, "lr": 0.0, "sec_per_step": 0.208, "loss": 0.001958731584600173, "loss_drop": 0.002399799950653687, "h16": 0.002201840643538162, "grad": 0.028681345735676586, "eval": {"all": {"mean": 0.002119835000485182, "rel1": 0.0058, "rel4": 0.01044, "rel16": 0.01888}, "drop": {"mean": 0.006924687884747982, "rel1": 0.00885, "rel4": 0.02848, "rel16": 0.0655}, "objective": 0.003321048221550882}}

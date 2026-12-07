@@ -1,0 +1,263 @@
+SLURM_JOB_ID=1593888 NODE=kd-l40-0.grasp.maas RESTART_COUNT=0 PHASE=branch
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa  /mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+71dbad7592f4fa4c5602d7e9089c8e0f1bef034533037c91ff8800c87db64931  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent1-s0/final/wm.pt
+10/252 episodes, 128 branched decisions, 809 s
+20/252 episodes, 340 branched decisions, 878 s
+30/252 episodes, 502 branched decisions, 1146 s
+40/252 episodes, 670 branched decisions, 1146 s
+50/252 episodes, 904 branched decisions, 1606 s
+60/252 episodes, 1141 branched decisions, 1786 s
+70/252 episodes, 1297 branched decisions, 2203 s
+80/252 episodes, 1529 branched decisions, 2303 s
+90/252 episodes, 1718 branched decisions, 2690 s
+100/252 episodes, 1896 branched decisions, 2759 s
+110/252 episodes, 2069 branched decisions, 2943 s
+120/252 episodes, 2261 branched decisions, 3400 s
+130/252 episodes, 2495 branched decisions, 3584 s
+140/252 episodes, 2666 branched decisions, 3837 s
+150/252 episodes, 2839 branched decisions, 4049 s
+160/252 episodes, 2979 branched decisions, 4049 s
+170/252 episodes, 3119 branched decisions, 4379 s
+180/252 episodes, 3270 branched decisions, 4791 s
+190/252 episodes, 3462 branched decisions, 4943 s
+200/252 episodes, 3653 branched decisions, 4943 s
+210/252 episodes, 3855 branched decisions, 5435 s
+220/252 episodes, 4069 branched decisions, 5626 s
+230/252 episodes, 4239 branched decisions, 5946 s
+240/252 episodes, 4435 branched decisions, 6114 s
+250/252 episodes, 4664 branched decisions, 6245 s
+252/252 episodes, 4738 branched decisions, 6254 s
+{"episodes": 252, "success": 0.3134920634920635, "mean_max_placed": 3.015873015873016, "mean_final": 2.4007936507936507, "branched_decisions": 4738, "wall_s": 6257}
+probe ref: 59253 train frames from 175 episodes
+probe control: 59253 train frames from 175 episodes
+scored 600019-s1.npz: 40 decisions, 1 s
+scored 600023-s0.npz: 57 decisions, 1 s
+scored 600023-s1.npz: 70 decisions, 1 s
+scored 600023-s2.npz: 86 decisions, 2 s
+scored 600039-s0.npz: 91 decisions, 2 s
+scored 600039-s1.npz: 120 decisions, 2 s
+scored 600039-s2.npz: 125 decisions, 2 s
+scored 600080-s1.npz: 147 decisions, 3 s
+scored 600080-s2.npz: 160 decisions, 3 s
+scored 600136-s1.npz: 174 decisions, 3 s
+scored 600136-s2.npz: 214 decisions, 4 s
+scored 600251-s0.npz: 254 decisions, 5 s
+scored 600251-s1.npz: 294 decisions, 6 s
+scored 600251-s2.npz: 306 decisions, 6 s
+scored 600259-s0.npz: 320 decisions, 6 s
+scored 600259-s1.npz: 333 decisions, 6 s
+scored 600259-s2.npz: 373 decisions, 7 s
+scored 600335-s0.npz: 385 decisions, 7 s
+scored 600335-s2.npz: 386 decisions, 7 s
+scored 600344-s1.npz: 426 decisions, 8 s
+scored 600380-s0.npz: 466 decisions, 9 s
+scored 600399-s0.npz: 467 decisions, 9 s
+scored 600409-s0.npz: 507 decisions, 10 s
+scored 600409-s1.npz: 547 decisions, 10 s
+scored 600409-s2.npz: 587 decisions, 11 s
+scored 600447-s0.npz: 604 decisions, 11 s
+scored 600447-s1.npz: 644 decisions, 12 s
+scored 600447-s2.npz: 661 decisions, 12 s
+scored 600477-s2.npz: 676 decisions, 13 s
+scored 600485-s0.npz: 709 decisions, 13 s
+scored 600485-s1.npz: 740 decisions, 14 s
+scored 600485-s2.npz: 754 decisions, 14 s
+scored 600540-s0.npz: 768 decisions, 14 s
+scored 600540-s1.npz: 782 decisions, 15 s
+scored 600540-s2.npz: 822 decisions, 15 s
+scored 600550-s0.npz: 861 decisions, 16 s
+scored 600550-s1.npz: 876 decisions, 16 s
+scored 600550-s2.npz: 916 decisions, 17 s
+scored 600568-s0.npz: 932 decisions, 18 s
+scored 600568-s1.npz: 972 decisions, 18 s
+scored 600568-s2.npz: 981 decisions, 18 s
+scored 600597-s0.npz: 993 decisions, 19 s
+scored 600597-s1.npz: 1005 decisions, 19 s
+scored 600609-s0.npz: 1045 decisions, 20 s
+scored 600609-s1.npz: 1061 decisions, 20 s
+scored 600609-s2.npz: 1077 decisions, 20 s
+scored 600690-s0.npz: 1093 decisions, 21 s
+scored 600690-s2.npz: 1094 decisions, 21 s
+scored 600833-s0.npz: 1099 decisions, 21 s
+scored 600833-s1.npz: 1104 decisions, 21 s
+scored 600833-s2.npz: 1144 decisions, 22 s
+scored 600846-s0.npz: 1158 decisions, 22 s
+scored 600846-s1.npz: 1172 decisions, 22 s
+scored 600846-s2.npz: 1183 decisions, 22 s
+scored 600929-s0.npz: 1188 decisions, 22 s
+scored 600929-s1.npz: 1228 decisions, 23 s
+scored 600929-s2.npz: 1268 decisions, 24 s
+scored 600948-s0.npz: 1308 decisions, 25 s
+scored 600948-s1.npz: 1323 decisions, 25 s
+scored 600948-s2.npz: 1363 decisions, 26 s
+scored 600951-s0.npz: 1376 decisions, 26 s
+scored 600951-s1.npz: 1392 decisions, 26 s
+scored 600951-s2.npz: 1404 decisions, 26 s
+scored 600973-s0.npz: 1420 decisions, 27 s
+scored 600973-s1.npz: 1436 decisions, 27 s
+scored 600973-s2.npz: 1452 decisions, 27 s
+scored 601058-s0.npz: 1492 decisions, 28 s
+scored 601058-s1.npz: 1520 decisions, 29 s
+scored 601058-s2.npz: 1536 decisions, 29 s
+scored 601077-s1.npz: 1559 decisions, 29 s
+scored 601080-s0.npz: 1572 decisions, 30 s
+scored 601080-s1.npz: 1584 decisions, 30 s
+scored 601080-s2.npz: 1596 decisions, 30 s
+scored 601093-s0.npz: 1636 decisions, 31 s
+scored 601093-s1.npz: 1669 decisions, 31 s
+scored 601093-s2.npz: 1696 decisions, 32 s
+scored 601126-s2.npz: 1713 decisions, 32 s
+scored 601135-s0.npz: 1725 decisions, 32 s
+scored 601135-s1.npz: 1752 decisions, 33 s
+scored 601190-s0.npz: 1775 decisions, 33 s
+scored 601190-s1.npz: 1815 decisions, 34 s
+scored 601190-s2.npz: 1855 decisions, 35 s
+scored 601194-s2.npz: 1895 decisions, 36 s
+scored 601244-s0.npz: 1919 decisions, 36 s
+scored 601244-s1.npz: 1932 decisions, 36 s
+scored 601244-s2.npz: 1972 decisions, 37 s
+scored 601329-s0.npz: 2004 decisions, 38 s
+scored 601329-s1.npz: 2044 decisions, 38 s
+scored 601329-s2.npz: 2056 decisions, 39 s
+scored 601463-s0.npz: 2062 decisions, 39 s
+scored 601463-s1.npz: 2102 decisions, 39 s
+scored 601463-s2.npz: 2142 decisions, 40 s
+scored 601477-s0.npz: 2147 decisions, 40 s
+scored 601477-s1.npz: 2162 decisions, 41 s
+scored 601477-s2.npz: 2172 decisions, 41 s
+scored 601483-s0.npz: 2198 decisions, 41 s
+scored 601483-s2.npz: 2213 decisions, 41 s
+scored 601516-s0.npz: 2253 decisions, 42 s
+scored 601516-s1.npz: 2293 decisions, 43 s
+scored 601516-s2.npz: 2298 decisions, 43 s
+scored 601565-s0.npz: 2299 decisions, 43 s
+scored 601565-s1.npz: 2327 decisions, 44 s
+scored 601574-s0.npz: 2340 decisions, 44 s
+scored 601574-s1.npz: 2352 decisions, 44 s
+scored 601574-s2.npz: 2368 decisions, 44 s
+scored 601641-s0.npz: 2380 decisions, 45 s
+scored 601641-s1.npz: 2420 decisions, 45 s
+scored 601641-s2.npz: 2425 decisions, 46 s
+scored 601642-s0.npz: 2450 decisions, 46 s
+scored 601642-s1.npz: 2463 decisions, 46 s
+scored 601642-s2.npz: 2503 decisions, 47 s
+scored 601736-s0.npz: 2526 decisions, 47 s
+scored 601736-s1.npz: 2532 decisions, 48 s
+scored 601736-s2.npz: 2572 decisions, 48 s
+scored 601782-s0.npz: 2612 decisions, 49 s
+scored 601782-s1.npz: 2629 decisions, 49 s
+scored 601782-s2.npz: 2642 decisions, 50 s
+scored 601901-s1.npz: 2682 decisions, 50 s
+scored 601901-s2.npz: 2722 decisions, 51 s
+scored 601957-s0.npz: 2762 decisions, 52 s
+scored 601957-s2.npz: 2776 decisions, 52 s
+scored 601980-s0.npz: 2816 decisions, 53 s
+scored 601980-s1.npz: 2829 decisions, 54 s
+scored 601980-s2.npz: 2841 decisions, 54 s
+scored 602009-s0.npz: 2865 decisions, 54 s
+scored 602009-s1.npz: 2882 decisions, 55 s
+scored 602009-s2.npz: 2892 decisions, 55 s
+scored 602020-s0.npz: 2932 decisions, 56 s
+scored 602020-s2.npz: 2956 decisions, 56 s
+scored 602040-s0.npz: 2990 decisions, 57 s
+scored 602040-s1.npz: 3001 decisions, 57 s
+scored 602040-s2.npz: 3014 decisions, 57 s
+scored 602052-s0.npz: 3025 decisions, 57 s
+scored 602052-s1.npz: 3058 decisions, 58 s
+scored 602052-s2.npz: 3074 decisions, 58 s
+scored 602072-s0.npz: 3114 decisions, 59 s
+scored 602072-s1.npz: 3154 decisions, 60 s
+scored 602072-s2.npz: 3166 decisions, 60 s
+scored 602089-s0.npz: 3185 decisions, 60 s
+scored 602123-s0.npz: 3214 decisions, 61 s
+scored 602123-s1.npz: 3237 decisions, 61 s
+scored 602123-s2.npz: 3253 decisions, 62 s
+scored 602169-s0.npz: 3268 decisions, 62 s
+scored 602169-s1.npz: 3283 decisions, 62 s
+scored 602169-s2.npz: 3295 decisions, 62 s
+scored 602206-s0.npz: 3308 decisions, 63 s
+scored 602206-s1.npz: 3323 decisions, 63 s
+scored 602206-s2.npz: 3363 decisions, 64 s
+scored 602208-s0.npz: 3375 decisions, 64 s
+scored 602208-s1.npz: 3387 decisions, 64 s
+scored 602208-s2.npz: 3398 decisions, 64 s
+scored 602248-s0.npz: 3411 decisions, 64 s
+scored 602248-s1.npz: 3438 decisions, 65 s
+scored 602248-s2.npz: 3478 decisions, 66 s
+scored 602257-s0.npz: 3479 decisions, 66 s
+scored 602257-s1.npz: 3492 decisions, 66 s
+scored 602257-s2.npz: 3502 decisions, 66 s
+scored 602301-s1.npz: 3542 decisions, 67 s
+scored 602301-s2.npz: 3582 decisions, 68 s
+scored 602309-s0.npz: 3590 decisions, 68 s
+scored 602309-s2.npz: 3630 decisions, 69 s
+scored 602317-s0.npz: 3670 decisions, 69 s
+scored 602336-s0.npz: 3697 decisions, 70 s
+scored 602336-s1.npz: 3725 decisions, 70 s
+scored 602336-s2.npz: 3737 decisions, 71 s
+scored 602370-s0.npz: 3777 decisions, 71 s
+scored 602370-s2.npz: 3788 decisions, 72 s
+scored 602422-s0.npz: 3801 decisions, 72 s
+scored 602422-s1.npz: 3813 decisions, 72 s
+scored 602422-s2.npz: 3825 decisions, 72 s
+scored 602474-s0.npz: 3839 decisions, 73 s
+scored 602474-s1.npz: 3849 decisions, 73 s
+scored 602474-s2.npz: 3889 decisions, 74 s
+scored 602585-s1.npz: 3916 decisions, 74 s
+scored 602585-s2.npz: 3932 decisions, 74 s
+scored 602686-s0.npz: 3961 decisions, 75 s
+scored 602686-s1.npz: 3984 decisions, 75 s
+scored 602686-s2.npz: 4009 decisions, 76 s
+scored 602711-s0.npz: 4049 decisions, 77 s
+scored 602711-s1.npz: 4060 decisions, 77 s
+scored 602711-s2.npz: 4072 decisions, 77 s
+scored 602720-s0.npz: 4108 decisions, 78 s
+scored 602720-s1.npz: 4137 decisions, 78 s
+scored 602720-s2.npz: 4169 decisions, 79 s
+scored 602730-s0.npz: 4184 decisions, 79 s
+scored 602730-s1.npz: 4196 decisions, 79 s
+scored 602730-s2.npz: 4210 decisions, 80 s
+scored 602823-s0.npz: 4226 decisions, 80 s
+scored 602823-s1.npz: 4242 decisions, 80 s
+scored 602823-s2.npz: 4256 decisions, 80 s
+scored 602826-s0.npz: 4296 decisions, 81 s
+scored 602826-s1.npz: 4336 decisions, 82 s
+scored 602826-s2.npz: 4375 decisions, 83 s
+scored 602882-s0.npz: 4415 decisions, 83 s
+scored 602882-s1.npz: 4431 decisions, 84 s
+scored 602882-s2.npz: 4444 decisions, 84 s
+scored 602887-s2.npz: 4484 decisions, 85 s
+scored 602993-s0.npz: 4500 decisions, 85 s
+scored 602993-s1.npz: 4540 decisions, 86 s
+scored 602993-s2.npz: 4580 decisions, 86 s
+scored 603022-s1.npz: 4581 decisions, 86 s
+scored 603022-s2.npz: 4592 decisions, 87 s
+scored 603026-s0.npz: 4606 decisions, 87 s
+scored 603026-s1.npz: 4619 decisions, 87 s
+scored 603026-s2.npz: 4633 decisions, 87 s
+scored 603046-s0.npz: 4650 decisions, 88 s
+scored 603046-s1.npz: 4664 decisions, 88 s
+scored 603046-s2.npz: 4699 decisions, 89 s
+scored 603091-s2.npz: 4738 decisions, 89 s
+{"data": "outputs/planning/v3/wm-collapse/branch-rank", "episodes": 252, "scenes": 83, "decisions": 4738, "executable_candidates": 151616, "dropping_candidates": 5337, "mixed_decisions": 212, "decisions_by_no_hand": {"0": 0, "1": 0, "2": 3037, "3": 1371, "4": 330}, "mixed_by_no_hand": {"0": 0, "1": 0, "2": 98, "3": 107, "4": 7}}
+ranking real_ref                     mean within-decision AUC 0.913 [0.8656529349538368, 0.9442995278521312] | pooled 0.914 [0.8652974240171324, 0.9465930736465392]
+ranking real_control                 mean within-decision AUC 0.905 [0.8615576190563827, 0.9363044433748094] | pooled 0.902 [0.8521416454729236, 0.9374552014970632]
+ranking imag_ref                     mean within-decision AUC 0.602 [0.5373444886012141, 0.6576655507683324] | pooled 0.590 [0.5123846830243081, 0.656427489113765]
+ranking imag_ref-ft                  mean within-decision AUC 0.650 [0.595678692177838, 0.6944207752540978] | pooled 0.628 [0.5643948998208762, 0.6782064799710857]
+ranking imag_control                 mean within-decision AUC 0.598 [0.520698944840075, 0.6592749199337583] | pooled 0.586 [0.4978034102596599, 0.6500233332242186]
+ranking imag_control-ft              mean within-decision AUC 0.635 [0.5788623566229768, 0.6805723258620416] | pooled 0.626 [0.5596682882602557, 0.6845731805437663]
+ranking imag_ref-ft - imag_ref       mean within-decision AUC 0.048 [-0.0063570469864354965, 0.11228894215601475]
+ranking imag_control-ft - imag_control mean within-decision AUC 0.038 [-0.03147421734643651, 0.10724792228239499]
+selection D-32                               {"drop": 0.038, "end_count": 2.401, "end_no_hand": 2.4217, "success": 0.0665, "changed": 0.0, "decisions": 4738}
+selection best                               {"drop": 0.0236, "end_count": 2.4168, "end_no_hand": 2.4396, "success": 0.0678, "changed": 0.0144, "decisions": 4738}
+selection random                             {"drop": 0.0352, "end_count": 2.4055}
+selection risk<0.5:real_ref                  {"drop": 0.026, "end_count": 2.4183, "end_no_hand": 2.4396, "success": 0.0675, "changed": 0.2446, "decisions": 4738, "drop_minus_d32": -0.012, "drop_minus_d32_ci": [-0.018660823426989933, -0.006808096179749402], "end_count_minus_d32": 0.0173, "end_count_minus_d32_ci": [0.00899007548968341, 0.02804087350681482]}
+selection risk<0.5:real_control              {"drop": 0.0257, "end_count": 2.4181, "end_no_hand": 2.4403, "success": 0.068, "changed": 0.2883, "decisions": 4738, "drop_minus_d32": -0.0122, "drop_minus_d32_ci": [-0.018690133247567162, -0.0071010119243829824], "end_count_minus_d32": 0.0171, "end_count_minus_d32_ci": [0.00844289101495445, 0.028350059662961568]}
+selection risk<0.5:imag_ref                  {"drop": 0.0348, "end_count": 2.4076, "end_no_hand": 2.4285, "success": 0.0665, "changed": 0.2613, "decisions": 4738, "drop_minus_d32": -0.0032, "drop_minus_d32_ci": [-0.007356730303659127, -0.00019409320240067958], "end_count_minus_d32": 0.0065, "end_count_minus_d32_ci": [0.0017023724659113615, 0.012703806156312043]}
+selection risk<0.5:imag_ref-ft               {"drop": 0.0338, "end_count": 2.4067, "end_no_hand": 2.4291, "success": 0.0661, "changed": 0.2623, "decisions": 4738, "drop_minus_d32": -0.0042, "drop_minus_d32_ci": [-0.007709501613300323, -0.001625516316232825], "end_count_minus_d32": 0.0057, "end_count_minus_d32_ci": [0.001734962760471136, 0.01038781814892256]}
+selection risk<0.5:imag_control              {"drop": 0.0367, "end_count": 2.4031, "end_no_hand": 2.4244, "success": 0.0661, "changed": 0.1929, "decisions": 4738, "drop_minus_d32": -0.0013, "drop_minus_d32_ci": [-0.003968115668105981, 0.0008631159221896953], "end_count_minus_d32": 0.0021, "end_count_minus_d32_ci": [-0.0010435369771767263, 0.006352400920961809]}
+selection risk<0.5:imag_control-ft           {"drop": 0.0342, "end_count": 2.4082, "end_no_hand": 2.4282, "success": 0.0665, "changed": 0.3611, "decisions": 4738, "drop_minus_d32": -0.0038, "drop_minus_d32_ci": [-0.0073353718216929075, -0.0008382098015035351], "end_count_minus_d32": 0.0072, "end_count_minus_d32_ci": [0.001512351254318423, 0.013880568854585372]}

@@ -1,0 +1,57 @@
+SLURM_JOB_ID=1593844 NODE=kd-l40-0.grasp.maas RESTART_COUNT=0 PHASE=ft-eval
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa  /mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+71dbad7592f4fa4c5602d7e9089c8e0f1bef034533037c91ff8800c87db64931  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent1-s0/final/wm.pt
+encoded 50/259 episodes, 23 s
+encoded 100/259 episodes, 45 s
+encoded 150/259 episodes, 67 s
+encoded 200/259 episodes, 89 s
+encoded 250/259 episodes, 111 s
+{"data": "outputs/planning/v3/wm-collapse/control-d1-random", "episodes": 259, "test_episodes": 84, "drop_events": 120, "episodes_with_drop": 98}
+== ref: latent var 0.1604
+   rollout error all          n= 82656 1:0.0063 2:0.0087 4:0.0119 8:0.0170 16:0.0268
+   rollout error drop16       n=  1807 1:0.0107 2:0.0198 4:0.0374 8:0.0699 16:0.1234
+   rollout error no_drop16    n= 80849 1:0.0062 2:0.0084 4:0.0113 8:0.0158 16:0.0246
+   rollout error pre_release  n=  2973 1:0.0084 2:0.0155 4:0.0280 8:0.0470 16:0.0588
+   probe accuracy 0.963 balanced 0.969 per class {'0': 0.9730981649741671, '1': 0.9627118644067797, '2': 0.9473684210526315, '3': 0.9734625105307498, '4': 0.9861111111111112}
+   all/K4           anchors  26553 pos   102 | AUC imag 0.7167305658038801 real 0.9681247456451108 anchor 0.9689470207953886 | recall@10%FPR imag 0.5 real 0.9019607843137255 anchor 0.9117647058823529
+   all/K16          anchors  26553 pos   424 | AUC imag 0.6751628982327884 real 0.9644019927977083 anchor 0.9308147818118667 | recall@10%FPR imag 0.29245283018867924 real 0.9410377358490566 anchor 0.8254716981132075
+   pre_release/K4   anchors    946 pos    41 | AUC imag 0.6596685082872928 real 0.9719714324215065 anchor 0.8450882630373265 | recall@10%FPR imag 0.2682926829268293 real 0.9024390243902439 anchor 0.5853658536585366
+   pre_release/K16  anchors    946 pos    64 | AUC imag 0.7238874716553289 real 0.9839498299319728 anchor 0.8924319727891157 | recall@10%FPR imag 0.3125 real 0.9375 anchor 0.671875
+   expected count fall within 16 blocks {'drop': {'imagined': 0.0888720378279686, 'real': 0.7838016748428345}, 'no_drop': {'imagined': 0.06037379428744316, 'real': 0.03669487684965134}}
+== control: latent var 0.1280
+   rollout error all          n= 82656 1:0.0070 2:0.0106 4:0.0167 8:0.0272 16:0.0417
+   rollout error drop16       n=  1807 1:0.0133 2:0.0287 4:0.0635 8:0.1293 16:0.2245
+   rollout error no_drop16    n= 80849 1:0.0069 2:0.0102 4:0.0157 8:0.0249 16:0.0377
+   rollout error pre_release  n=  2973 1:0.0067 2:0.0146 4:0.0284 8:0.0423 16:0.0529
+   probe accuracy 0.957 balanced 0.965 per class {'0': 0.9777302690183503, '1': 0.9602905569007264, '2': 0.9232165293871283, '3': 0.9774641954507161, '4': 0.9861111111111112}
+   all/K4           anchors  26553 pos   102 | AUC imag 0.6695914235793746 real 0.9715248543181213 anchor 0.9619711178864953 | recall@10%FPR imag 0.3235294117647059 real 0.9215686274509803 anchor 0.9117647058823529
+   all/K16          anchors  26553 pos   424 | AUC imag 0.716944801084893 real 0.9646111329347786 anchor 0.930609161944691 | recall@10%FPR imag 0.25707547169811323 real 0.8867924528301887 anchor 0.8443396226415094
+   pre_release/K4   anchors    946 pos    41 | AUC imag 0.5787494946772672 real 0.975609756097561 anchor 0.830157660692629 | recall@10%FPR imag 0.12195121951219512 real 0.9024390243902439 anchor 0.5365853658536586
+   pre_release/K16  anchors    946 pos    64 | AUC imag 0.6577735260770975 real 0.9813633786848073 anchor 0.873547335600907 | recall@10%FPR imag 0.265625 real 0.921875 anchor 0.546875
+   expected count fall within 16 blocks {'drop': {'imagined': 0.018368905410170555, 'real': 0.8142050504684448}, 'no_drop': {'imagined': 0.013510388322174549, 'real': 0.03920351341366768}}
+== ref-ft: latent var 0.1604
+   rollout error all          n= 82656 1:0.0050 2:0.0064 4:0.0078 8:0.0095 16:0.0128
+   rollout error drop16       n=  1807 1:0.0079 2:0.0129 4:0.0208 8:0.0331 16:0.0505
+   rollout error no_drop16    n= 80849 1:0.0050 2:0.0062 4:0.0075 8:0.0090 16:0.0120
+   rollout error pre_release  n=  2973 1:0.0064 2:0.0109 4:0.0182 8:0.0236 16:0.0231
+   probe accuracy 0.962 balanced 0.966 per class {'0': 0.9729200071263139, '1': 0.9605811138014528, '2': 0.9468099958118107, '3': 0.974726200505476, '4': 0.9768518518518519}
+   all/K4           anchors  26553 pos   102 | AUC imag 0.8592593704526534 real 0.9718636235258535 anchor 0.9682175921292868 | recall@10%FPR imag 0.7254901960784313 real 0.9215686274509803 anchor 0.9117647058823529
+   all/K16          anchors  26553 pos   424 | AUC imag 0.9058461392929276 real 0.9657509782739774 anchor 0.9340657961911762 | recall@10%FPR imag 0.7665094339622641 real 0.9433962264150944 anchor 0.8278301886792453
+   pre_release/K4   anchors    946 pos    41 | AUC imag 0.8000673763643714 real 0.9776579975744509 anchor 0.8466244441449939 | recall@10%FPR imag 0.6341463414634146 real 0.9024390243902439 anchor 0.5609756097560976
+   pre_release/K16  anchors    946 pos    64 | AUC imag 0.8773738662131519 real 0.9865185657596371 anchor 0.9017325680272109 | recall@10%FPR imag 0.65625 real 0.9375 anchor 0.734375
+   expected count fall within 16 blocks {'drop': {'imagined': 0.39856454730033875, 'real': 0.7739418745040894}, 'no_drop': {'imagined': 0.03848142549395561, 'real': 0.038720663636922836}}
+== control-ft: latent var 0.1280
+   rollout error all          n= 82656 1:0.0055 2:0.0072 4:0.0091 8:0.0115 16:0.0158
+   rollout error drop16       n=  1807 1:0.0086 2:0.0146 4:0.0239 8:0.0386 16:0.0568
+   rollout error no_drop16    n= 80849 1:0.0055 2:0.0070 4:0.0087 8:0.0109 16:0.0149
+   rollout error pre_release  n=  2973 1:0.0064 2:0.0123 4:0.0226 8:0.0290 16:0.0308
+   probe accuracy 0.958 balanced 0.965 per class {'0': 0.9768394797790843, '1': 0.9606779661016949, '2': 0.9248918051095909, '3': 0.9757792754844145, '4': 0.9861111111111112}
+   all/K4           anchors  26553 pos   102 | AUC imag 0.8609585908387021 real 0.9713626972848797 anchor 0.9640241185884962 | recall@10%FPR imag 0.6862745098039216 real 0.9215686274509803 anchor 0.9117647058823529
+   all/K16          anchors  26553 pos   424 | AUC imag 0.8782511497743055 real 0.96432847331491 anchor 0.9320210609624093 | recall@10%FPR imag 0.6792452830188679 real 0.9056603773584906 anchor 0.8490566037735849
+   pre_release/K4   anchors    946 pos    41 | AUC imag 0.7850828729281768 real 0.9752324484570812 anchor 0.8244710955396847 | recall@10%FPR imag 0.5365853658536586 real 0.926829268292683 anchor 0.4878048780487805
+   pre_release/K16  anchors    946 pos    64 | AUC imag 0.8793668509070295 real 0.9823200113378685 anchor 0.8761692176870748 | recall@10%FPR imag 0.734375 real 0.921875 anchor 0.546875
+   expected count fall within 16 blocks {'drop': {'imagined': 0.5333892703056335, 'real': 0.8014515042304993}, 'no_drop': {'imagined': 0.047337353229522705, 'real': 0.03825723007321358}}

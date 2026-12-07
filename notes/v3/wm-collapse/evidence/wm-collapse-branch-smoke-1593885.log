@@ -1,0 +1,27 @@
+SLURM_JOB_ID=1593885 NODE=kd-l40-0.grasp.maas RESTART_COUNT=0 PHASE=branch-smoke
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt
+26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa  /mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt
+8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt
+71dbad7592f4fa4c5602d7e9089c8e0f1bef034533037c91ff8800c87db64931  /mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent1-s0/final/wm.pt
+4/4 episodes, 8 branched decisions, 42 s
+{"episodes": 4, "success": 0.0, "mean_max_placed": 2.25, "mean_final": 1.5, "branched_decisions": 8, "wall_s": 43}
+probe ref: 59253 train frames from 175 episodes
+probe control: 59253 train frames from 175 episodes
+scored 600019-s0.npz: 2 decisions, 0 s
+scored 600023-s0.npz: 4 decisions, 0 s
+scored 600039-s0.npz: 6 decisions, 0 s
+scored 600080-s0.npz: 8 decisions, 0 s
+/mnt/projects/ll/tianzizh/supermimic_reproduced_hoi/envs/kitless-cu128/lib/python3.12/site-packages/numpy/_core/fromnumeric.py:3862: RuntimeWarning: Mean of empty slice
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/mnt/projects/ll/tianzizh/supermimic_reproduced_hoi/envs/kitless-cu128/lib/python3.12/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+{"data": "outputs/planning/v3/wm-collapse/branch-rank-smoke", "episodes": 4, "scenes": 4, "decisions": 8, "executable_candidates": 256, "dropping_candidates": 0, "mixed_decisions": 0, "decisions_by_no_hand": {"0": 0, "1": 8, "2": 0, "3": 0, "4": 0}, "mixed_by_no_hand": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0}}
+Traceback (most recent call last):
+  File "/mnt/projects/ll/tianzizh/cis6280-v3-official-20261204-01/notes/v3/wm-collapse/rank_branches.py", line 261, in <module>
+    main()
+  File "/mnt/projects/ll/tianzizh/cis6280-v3-official-20261204-01/notes/v3/wm-collapse/rank_branches.py", line 251, in main
+    print(f'ranking {s:28s} mean within-decision AUC {v["mean_within_auc"]:.3f} {v["mean_ci"]}'
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: unsupported format string passed to NoneType.__format__
