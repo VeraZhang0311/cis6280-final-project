@@ -1,4 +1,4 @@
-> **For collaborators: DO NOT make changes directly on this branch. Create your own branch from `tianzi-branch/v2.0` and commit/push your work there. Keep this branch as the shared experiment reference.**
+> Historical README of the v2 branches (A-series actor, member planners, oracle and HOLD runs), moved here from the repository root on the submission branch. The submission is described in the [root README](../../README.md).
 
 ## A4-32 simulator-oracle decomposition
 
@@ -36,10 +36,10 @@ The intervals are 95% scene-bootstrap intervals. The oracles are upper bounds fo
 actor and candidate budget, not deployable planners. Runs 1 (oracle bug) and 2
 (preempted, then a resume bug) failed. Both bugs are fixed, with regression tests.
 
-- [Results, interpretation and next steps](notes/v2/oracle/README.md),
-  [generated report](notes/v2/oracle/RESULTS.md) and
-  [180-episode evidence](notes/v2/oracle/evidence/oracle-r3-evidence-180.tar.gz)
-- [Frozen plan](notes/v2/oracle/plan.json) and [launch receipt](notes/v2/oracle/launch.json)
+- [Results, interpretation and next steps](oracle/README.md),
+  [generated report](oracle/RESULTS.md) and
+  [180-episode evidence](oracle/evidence/oracle-r3-evidence-180.tar.gz)
+- [Frozen plan](oracle/plan.json) and [launch receipt](oracle/launch.json)
 
 ## A4-32 LOCAL-HOLD follow-up
 
@@ -60,17 +60,17 @@ the screen therefore supports the short-window fallback, not yet the proposed
 safe-candidate/wrist-ranking mechanism. This is one selected development case,
 not evidence of general improvement.
 
-- [Method, frozen protocol, and launch instructions](notes/v2/a4-32-hold/README.md)
-- [Screen results and interpretation](notes/v2/a4-32-hold/RESULTS.md)
-- [Structured screen evidence](notes/v2/a4-32-hold/evidence/single-scene-summary.json)
-- [Frozen 20-scene x 3-seed plan](notes/v2/a4-32-hold/plan.json)
+- [Method, frozen protocol, and launch instructions](a4-32-hold/README.md)
+- [Screen results and interpretation](a4-32-hold/RESULTS.md)
+- [Structured screen evidence](a4-32-hold/evidence/single-scene-summary.json)
+- [Frozen 20-scene x 3-seed plan](a4-32-hold/plan.json)
 
 The matched L40/BF16 evaluation completed all 180 episodes on November 20:
 fresh A4-32 and HOLD each succeeded in 10/60, LOCAL-HOLD in 11/60. The small
 point gain does not establish a reliable improvement; LOCAL-HOLD's extra success
 over HOLD occurred in an episode where neither method activated HOLD. The fresh
 baseline differs from the historical 14/60 result, so comparisons use this same
-job's control. See [full batch results and audit](notes/v2/a4-32-hold/grasp-20261120/RESULTS.md).
+job's control. See [full batch results and audit](a4-32-hold/grasp-20261120/RESULTS.md).
 A4-32 remains the recommended configuration.
 
 ## What this branch works on
@@ -121,15 +121,15 @@ All three stages use effective batch 256 and EMA 0.999. The tail run was schedul
 
 | Purpose | Repository path |
 | --- | --- |
-| Full design and experiment history | [notes/v2/DESIGN_2.0.md](notes/v2/DESIGN_2.0.md) |
-| Actor, goal adapter, and future-goal/tail sampling | [assignment/training/training/goal_policy.py](assignment/training/training/goal_policy.py) |
-| Actor training implementation | [assignment/training/training/train_goal_policy.py](assignment/training/training/train_goal_policy.py) |
-| Training stage launchers | [Stage 1](scripts/train_goal_actor.sbatch), [Stage 2](scripts/train_goal_actor_round2.sbatch), [A4 tail coverage](scripts/train_goal_actor_a4.sbatch) |
-| Planner sampling, scoring, and execution | [assignment/training/planning/goal_actor.py](assignment/training/planning/goal_actor.py) |
-| Evaluation and per-decision evidence | [assignment/training/planning/evaluate_goal_actor.py](assignment/training/planning/evaluate_goal_actor.py) |
-| Actual 120k A4-16/A4-32 evaluation launcher | [scripts/evaluate_goal_actor_a4_120k.sbatch](scripts/evaluate_goal_actor_a4_120k.sbatch) |
-| A4 results, timing, and paired comparisons | [notes/v2/a4/evidence/summary.json](notes/v2/a4/evidence/summary.json), group `A4-32` |
-| Exact evaluated models, hashes, scenes, seeds, and runtime | [notes/v2/a4/evidence/run.json](notes/v2/a4/evidence/run.json) |
+| Full design and experiment history | [notes/v2/DESIGN_2.0.md](DESIGN_2.0.md) |
+| Actor, goal adapter, and future-goal/tail sampling | [assignment/training/training/goal_policy.py](../../assignment/training/training/goal_policy.py) |
+| Actor training implementation | [assignment/training/training/train_goal_policy.py](../../assignment/training/training/train_goal_policy.py) |
+| Training stage launchers | [Stage 1](../../scripts/train_goal_actor.sbatch), [Stage 2](../../scripts/train_goal_actor_round2.sbatch), [A4 tail coverage](../../scripts/train_goal_actor_a4.sbatch) |
+| Planner sampling, scoring, and execution | [assignment/training/planning/goal_actor.py](../../assignment/training/planning/goal_actor.py) |
+| Evaluation and per-decision evidence | [assignment/training/planning/evaluate_goal_actor.py](../../assignment/training/planning/evaluate_goal_actor.py) |
+| Actual 120k A4-16/A4-32 evaluation launcher | [scripts/evaluate_goal_actor_a4_120k.sbatch](../../scripts/evaluate_goal_actor_a4_120k.sbatch) |
+| A4 results, timing, and paired comparisons | [notes/v2/a4/evidence/summary.json](a4/evidence/summary.json), group `A4-32` |
+| Exact evaluated models, hashes, scenes, seeds, and runtime | [notes/v2/a4/evidence/run.json](a4/evidence/run.json) |
 
 ### Download the final A4 actor
 
@@ -148,7 +148,7 @@ gh release download v2.0-a4-120k --repo VeraZhang0311/cis6280-final-project \
 The file includes the actor backbone, learned goal adapter, architecture/interface,
 and latent/action normalization statistics. Load it with `load_goal_policy` or
 `GoalActorAgent`. WM weights, reference goals and hand assets remain separate;
-follow the [assignment setup/download instructions](assignment/training/README.md).
+follow the [assignment setup/download instructions](../../assignment/training/README.md).
 Pass your **local** frozen WM path explicitly with `--world-model`, since the actor's
 encoder provenance records its original cluster path. For example, after downloading
 the original WM and goals:
@@ -183,7 +183,7 @@ The original frozen WM is `/mnt/projects/ll/tianzizh/cis6280-final-project/check
       video.mp4
 ```
 
-All 60 runs have videos and step logs. The later A5 on-policy WM finetuning experiment did not improve the tested configuration; A4-32 continues to use the original WM. See [A5 results and evidence](notes/v2/a5/RESULTS.md).
+All 60 runs have videos and step logs. The later A5 on-policy WM finetuning experiment did not improve the tested configuration; A4-32 continues to use the original WM. See [A5 results and evidence](a5/RESULTS.md).
 
 ---
 
@@ -192,15 +192,15 @@ All 60 runs have videos and step logs. The later A5 on-policy WM finetuning expe
 This repository contains the MuJoCo dexterous manipulation simulator and the **CIS 6280 course assignment on four-box stacking with a latent world model**. A simulated 22-joint Sharpa Wave five-finger hand mounted on a 3-DoF wrist stage must grasp and stack four boxes (two 55 mm and two 85 mm tall) in a goal zone using only two wrist-camera RGB views.
 
 <p align="center">
-  <img src="docs/env_demo.gif" width="480" alt="Four-box stacking in VariedBoxEnv (front and side views)" />
+  <img src="../../docs/env_demo.gif" width="480" alt="Four-box stacking in VariedBoxEnv (front and side views)" />
 </p>
 
 ## Course Assignment
 
-Start with **[`assignment/README.md`](assignment/README.md)** for an overview of the task. The assignment offers two tracks:
+Start with **[`assignment/README.md`](../../assignment/README.md)** for an overview of the task. The assignment offers two tracks:
 
-- **[Planning Track (`assignment/planning/`)](assignment/planning/README.md)** — Keep our pretrained latent world model and action-chunk policy frozen, and design a test-time planner that scores candidate action chunks against visual subgoals. You can run and edit the entire baseline in Google Colab through [`assignment/planning/colab.ipynb`](assignment/planning/colab.ipynb) without local setup.
-- **[Training Track (`assignment/training/`)](assignment/training/README.md)** — Build the five-stage pipeline from scratch, covering demonstration collection, world-model pretraining, diffusion-forcing policy training, on-policy predictor finetuning, and parallel closed-loop evaluation. Every stage has a pretrained artifact on Hugging Face so that you can start at whichever stage you want to explore.
+- **[Planning Track (`assignment/planning/`)](../../assignment/planning/README.md)** — Keep our pretrained latent world model and action-chunk policy frozen, and design a test-time planner that scores candidate action chunks against visual subgoals. You can run and edit the entire baseline in Google Colab through [`assignment/planning/colab.ipynb`](../../assignment/planning/colab.ipynb) without local setup.
+- **[Training Track (`assignment/training/`)](../../assignment/training/README.md)** — Build the five-stage pipeline from scratch, covering demonstration collection, world-model pretraining, diffusion-forcing policy training, on-policy predictor finetuning, and parallel closed-loop evaluation. Every stage has a pretrained artifact on Hugging Face so that you can start at whichever stage you want to explore.
 
 ## Local Installation
 
@@ -212,5 +212,5 @@ bash scripts/setup.sh
 
 For headless GPU rendering on Linux servers, set `export MUJOCO_GL=egl` before running data collection or evaluation. Interactive viewer scripts and the full simulator specification are documented in:
 
-- **[Simulator Guide (`docs/SIMULATOR.md`)](docs/SIMULATOR.md)** — Local installation, interactive macOS and Linux playback, observation and action spaces, and offscreen rendering.
-- **Task and Data Specification ([`docs/SHARPA_BOX_STACKING.md`](docs/SHARPA_BOX_STACKING.md), [`docs/SHARPA_VARIED_BOXES.md`](docs/SHARPA_VARIED_BOXES.md))** — Scene generation, 25-DoF action semantics, support-graph tower scoring, and per-step contact labels.
+- **[Simulator Guide (`docs/SIMULATOR.md`)](../../docs/SIMULATOR.md)** — Local installation, interactive macOS and Linux playback, observation and action spaces, and offscreen rendering.
+- **Task and Data Specification ([`docs/SHARPA_BOX_STACKING.md`](../../docs/SHARPA_BOX_STACKING.md), [`docs/SHARPA_VARIED_BOXES.md`](../../docs/SHARPA_VARIED_BOXES.md))** — Scene generation, 25-DoF action semantics, support-graph tower scoring, and per-step contact labels.

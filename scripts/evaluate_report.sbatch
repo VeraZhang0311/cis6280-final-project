@@ -1,14 +1,15 @@
 #!/bin/bash
 #SBATCH --job-name=6280-report
-#SBATCH --cpus-per-task=20
+#SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
 #SBATCH --time=1-00:00:00
 # Report runs (report/runs.json) on the Stage 5 benchmark: planning/evaluate.py on the 300 val scenes, sample seeds
 # 0 2 3, through report/run_benchmark.py (sha256 checks, a 100-step smoke per run, then one report per sample seed;
 # seeds already written are skipped, so a requeue resumes). JOB is a job of runs.json; its runs share one GPU and node,
 # so agent_s is comparable within a job (the "official" job holds the submitted config and both course baselines).
-#   sbatch --account=liu-account --partition=liu-compute --qos=ll-med --gres=gpu:l40:1 \
-#     --open-mode=append -o logs/report-<job>-%j.log \
+# Any 48 GB GPU works; run_benchmark.py records the GPU and node of every run in <OUT>/<run>/commands.jsonl.
+#   sbatch --account=liu-account --partition=batch --qos=normal --gres=gpu:1 --constraint='l40|l40s|a40|a6000' \
+#     --cpus-per-task=16 --requeue --open-mode=append -o logs/report-<job>-%j.log \
 #     --export=ALL,TASK_ROOT=<git checkout>,JOB=official,OUT=outputs/report/val300 scripts/evaluate_report.sbatch
 set -euo pipefail
 : "${TASK_ROOT:?Set TASK_ROOT to a git checkout of this repository}"

@@ -94,9 +94,12 @@
  },
  "jobs": {
   "official": ["main", "baseline-planner", "baseline-policy"],
-  "wm-k1": ["joint-d32"],
-  "no-wm": ["joint-d1", "joint-d1-x4"],
-  "actors": ["v2-d1", "v3-d1"],
-  "reference": ["v3fh-d1", "v3fh-x4"]
+  "joint-d1-x4": ["joint-d1-x4"],
+  "v3fh-x4": ["v3fh-x4"],
+  "joint-d1": ["joint-d1"],
+  "v3fh-d1": ["v3fh-d1"],
+  "v3-d1": ["v3-d1"],
+  "v2-d1": ["v2-d1"],
+  "joint-d32": ["joint-d32"]
  }
 }
