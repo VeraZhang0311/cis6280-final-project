@@ -1,0 +1,102 @@
+{
+ "about": "Benchmark runs behind the report. Every run is planning/evaluate.py on the 300 val scenes with sample seeds 0 2 3 (target count 4, horizon 1795), the Stage 5 command of assignment/training/README.md. Only the agent differs: --kind, the policy and the world model. report/run_benchmark.py runs them; report/make_tables.py builds the tables.",
+ "benchmark": {
+  "scenes": 300,
+  "sample_seeds": [0, 2, 3],
+  "target_count": 4,
+  "horizon": 1795,
+  "workers": 16,
+  "goals": {
+   "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/dataset/goals/scripted-val300-every80/goals.npz",
+   "sha256": "806baf20fe85e4e48a071e97625624ac704a4cb5c1b1a2a98f6384ab134fa965"
+  }
+ },
+ "models": {
+  "course-policy": {
+   "about": "Released course policy (Stage 3), used by both course baselines.",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+   "sha256": "8e1e0cea81ab55d0b2223ea28fa70c429227522f2543b98c43f3ae05048788f3"
+  },
+  "course-wm": {
+   "about": "Released course encoder and world model smwm-c3 (Stage 4 model.pt).",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+   "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+  },
+  "v2-actor": {
+   "about": "v2 goal-conditioned actor: course policy plus a goal adapter, finetuned on all low-noise teacher episodes (120k steps, notes/v2/DESIGN_2.0.md).",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-20261104/checkpoints/goal-actor-v2-a4-tail-seed0-20261104/step-020000.pt",
+   "sha256": "755e95f0fac13fd8990436432986584ce0f8977a23eb5c8d946546fb55477ce3"
+  },
+  "v3-actor": {
+   "about": "v3 actor: goal-conditioned flow actor trained from scratch on complete-success teacher episodes, three past action blocks (notes/v3/distill).",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3-distill-s0/policy.pt",
+   "sha256": "81f8818deca5f0debfaf1a29ce79605547a8749f5a457318b3d44bb6f976f234"
+  },
+  "v3fh-actor": {
+   "about": "v3-FH actor: v3 plus three past frames and eight past action blocks; lowest validation loss, step 42,000 (notes/v3/frame-history).",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+   "sha256": "7f5796627447e33aa32c55effd23361649efcb1d54836d51f1c008c350a509b5"
+  },
+  "joint-actor": {
+   "about": "Final actor: v3-FH after 20,000 steps of joint encoder/WM/actor finetuning, control arm (notes/v3/joint).",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+   "sha256": "a00401f031a8d43e9f8bf00d589df2a8bbf8d2bbf9bc7cf0ebe701e37ce25184"
+  },
+  "joint-wm": {
+   "about": "Final encoder and world model from the same joint finetune (notes/v3/joint).",
+   "path": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+   "sha256": "8309fdb19c77c08c6bd71d9b65ffd6aad135da0cccf67ca547ab6d41db819619"
+  }
+ },
+ "runs": {
+  "main": {
+   "about": "Submitted config: final actor and WM, D-32-X4 (32 samples ranked by the WM, 4 blocks executed per sample).",
+   "kind": "D-32-X4", "policy": "joint-actor", "wm": "joint-wm"
+  },
+  "baseline-planner": {
+   "about": "Course baseline row 2: GoalPlanningAgent, 16 samples, subgoals every 80 steps, tau 0.25 (1.41).",
+   "kind": "goal", "policy": "course-policy", "wm": "course-wm",
+   "configs": {"candidates": 16, "generate": 16, "execute": 1, "tau": 0.25}
+  },
+  "baseline-policy": {
+   "about": "Course baseline row 1: LatentPolicyAgent, one sample, no goal (1.27).",
+   "kind": "df", "policy": "course-policy", "wm": "course-wm",
+   "configs": {"generate": 16, "execute": 1}
+  },
+  "joint-d1": {
+   "about": "Experiment A/B: final pair, one sample per block, no WM ranking.",
+   "kind": "D1-RANDOM", "policy": "joint-actor", "wm": "joint-wm"
+  },
+  "joint-d1-x4": {
+   "about": "Experiment A: final pair, one sample, 4 blocks executed per sample, no WM ranking.",
+   "kind": "D1-RANDOM-X4", "policy": "joint-actor", "wm": "joint-wm"
+  },
+  "joint-d32": {
+   "about": "Experiment A: final pair, 32 samples ranked by the WM, 1 block executed per sample.",
+   "kind": "D-32", "policy": "joint-actor", "wm": "joint-wm"
+  },
+  "v2-d1": {
+   "about": "Experiment B: v2 goal-conditioned actor alone (mode A1: one sample per block, no WM ranking).",
+   "kind": "A1", "policy": "v2-actor", "wm": "course-wm"
+  },
+  "v3-d1": {
+   "about": "Experiment B: v3 actor alone.",
+   "kind": "D1-RANDOM", "policy": "v3-actor", "wm": "course-wm"
+  },
+  "v3fh-d1": {
+   "about": "Experiment B: v3-FH actor alone, before the joint finetune.",
+   "kind": "D1-RANDOM", "policy": "v3fh-actor", "wm": "course-wm"
+  },
+  "v3fh-x4": {
+   "about": "Experiment B: the submitted planner with the pair before the joint finetune (v3-FH actor, course WM).",
+   "kind": "D-32-X4", "policy": "v3fh-actor", "wm": "course-wm"
+  }
+ },
+ "jobs": {
+  "official": ["main", "baseline-planner", "baseline-policy"],
+  "wm-k1": ["joint-d32"],
+  "no-wm": ["joint-d1", "joint-d1-x4"],
+  "actors": ["v2-d1", "v3-d1"],
+  "reference": ["v3fh-d1", "v3fh-x4"]
+ }
+}
