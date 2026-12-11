@@ -15,18 +15,44 @@ bootstrap intervals (2,000 draws, a scene's seeds kept together).
 Runs `main`, `baseline-planner`, `baseline-policy` (job `official`): the submitted config and both course baselines
 in one Slurm job, on one GPU, so their `agent_s` are comparable.
 
-- Mean boxes next to the course's 1.27 and 1.41, with our own rerun of both baselines.
+Slurm `1598197`, NVIDIA A40 (`kd-a40-0`), commit `4b35450`, 900 episodes per run:
+
+| Run | Mean boxes | Final | Success | `agent_s` / episode |
+|---|---|---|---|---|
+| `baseline-policy` (course 1.27) | 1.264 | 1.024 | 0.012 | 63.4 |
+| `baseline-planner` (course 1.41) | 1.384 | 1.140 | 0.013 | 239.0 |
+| `main` | **3.032** | 2.480 | 0.316 | 58.0 |
+
+- `main` − `baseline-planner`: Mean boxes +1.648 [+1.549, +1.748], final +1.340 [+1.223, +1.453].
+- Per sample seed, `main`: 3.107 (seed 0), 3.037 (seed 2), 2.953 (seed 3).
+- Our baseline reruns are within 0.03 of the course's numbers.
 - Config: [runs.json](runs.json) → `main`; the command in the [README](../README.md#submitted-configuration).
-- Compute ratio: mean `agent_s` per episode of `main` / of `baseline-planner` (limit 3).
+- Compute ratio: mean `agent_s` per episode of `main` / of `baseline-planner` = 58.0 / 239.0 = 0.24 (limit 3).
+- Performance points: 10 + 10 × (3.032 − 1.41) / 1.0 = 26.2, clipped to 20.
+- An earlier run of the same config (2026-12-05, L40, [notes/v3/official](../notes/v3/official/README.md)) gave
+  3.052 / 2.493 / 0.312; the GPU type changes the WM's picks slightly, not the result.
 
 ## Experiment A (training track): with and without WM ranking
 
 The final actor and WM, four planners, all on the 300 scenes:
 
-| | 1 block per sample | 4 blocks per sample |
+| Mean boxes (final) | 1 block per sample | 4 blocks per sample |
 |---|---|---|
-| no WM ranking (one sample) | `joint-d1` (D1-RANDOM) | `joint-d1-x4` (D1-RANDOM-X4) |
-| WM ranks 32 samples | `joint-d32` (D-32) | `main` (D-32-X4) |
+| no WM ranking (one sample) | `joint-d1` (D1-RANDOM): 2.932 (2.340) | `joint-d1-x4` (D1-RANDOM-X4): 2.873 (2.334) |
+| WM ranks 32 samples | `joint-d32` (D-32): 2.943 (2.460) | `main` (D-32-X4): **3.032** (2.480) |
+
+Paired differences, Mean boxes / final boxes:
+
+- WM ranking, 1 block: `joint-d32` − `joint-d1` = +0.011 [−0.069, +0.089] / +0.120 [+0.021, +0.216].
+- WM ranking, 4 blocks: `main` − `joint-d1-x4` = +0.159 [+0.076, +0.238] / +0.146 [+0.048, +0.243].
+- 4 blocks without the WM: `joint-d1-x4` − `joint-d1` = −0.059 [−0.149, +0.027] / −0.006 [−0.109, +0.093].
+- 4 blocks with the WM: `main` − `joint-d32` = +0.089 [+0.019, +0.164] / +0.020 [−0.073, +0.113].
+- Submitted vs actor alone: `main` − `joint-d1` = +0.100 [+0.014, +0.182] / +0.140 [+0.037, +0.242].
+
+Reading: when the planner replans every block, WM ranking keeps more boxes at the end but does not raise the peak.
+Once a sample runs open loop for 4 blocks, WM ranking raises Mean boxes by 0.16. `agent_s` differs by GPU type
+between these jobs (A40 for `joint-d1`, `joint-d1-x4`, `main`; L40S for `joint-d32`): see
+[results/tables.md](results/tables.md) and each run's `commands.jsonl`.
 
 Supplementary, 100 scenes × seeds 0, 2, 3: the same two families at 1, 2, 4, 8, 16 blocks and XMIN, with planning
 compute per episode ([notes/v3/chunk](../notes/v3/chunk/README.md#results-control-final-pair-2026-12-04)). Without the
@@ -36,19 +62,39 @@ WM, executing more than 2 blocks loses boxes (−0.54 final at 16); with WM rank
 
 Actor alone (one sample per block, no WM ranking), 300 scenes:
 
-| Run | Actor | Encoder/WM | Stage it adds |
-|---|---|---|---|
-| `baseline-policy` | course policy, no goal | smwm-c3 | course reference |
-| `v2-d1` | v2: course policy + goal adapter, all low-noise episodes | smwm-c3 | goal conditioning |
-| `v3-d1` | v3: from scratch, complete-success episodes, 3 past actions | smwm-c3 | success-only data, history, from scratch |
-| `v3fh-d1` | v3-FH: + 3 past frames, 8 past actions | smwm-c3 | frame history |
-| `joint-d1` | v3-FH after the joint finetune | finetuned | joint finetune |
+| Run | Actor | Encoder/WM | Stage it adds | Mean boxes | Final | Success |
+|---|---|---|---|---|---|---|
+| `baseline-policy` | course policy, no goal | smwm-c3 | course reference | 1.264 | 1.024 | 0.012 |
+| `v2-d1` | v2: course policy + goal adapter, all low-noise episodes | smwm-c3 | goal conditioning | 2.432 | 1.711 | 0.169 |
+| `v3-d1` | v3: from scratch, complete-success episodes, 3 past actions | smwm-c3 | success-only data, history, from scratch | 2.858 | 2.381 | 0.284 |
+| `v3fh-d1` | v3-FH: + 3 past frames, 8 past actions | smwm-c3 | frame history | 2.956 | 2.458 | 0.327 |
+| `joint-d1` | v3-FH after the joint finetune | finetuned | joint finetune | 2.932 | 2.340 | 0.266 |
 
-With the submitted planner: `v3fh-x4` (before the joint finetune) vs `main` (after).
+Each stage against the one before, Mean boxes / final / success:
 
-Offline evidence for the joint finetune ([notes/v3/joint](../notes/v3/joint/README.md#training-results-validation-ema-every-1000-steps)):
-16-block WM rollout error 0.0209 → 0.0049 of the latent variance; latent variance and effective rank kept (0.131,
-42.1); actor validation loss back to its start (0.1718 vs 0.1716).
+- goal conditioning: +1.168 [+1.057, +1.268] / +0.687 / +0.157;
+- success-only data, history, from scratch: +0.426 [+0.330, +0.520] / +0.670 / +0.116;
+- frame history: +0.098 [+0.017, +0.181] / +0.077 [−0.024, +0.179] / +0.042 [+0.006, +0.079];
+- joint finetune, actor alone: −0.023 [−0.107, +0.063] / −0.118 [−0.213, −0.012] / −0.061 [−0.098, −0.021].
+
+With the submitted planner (D-32-X4), before and after the joint finetune:
+
+| Run | Encoder/WM | Mean boxes | Final | Success |
+|---|---|---|---|---|
+| `v3fh-x4` | smwm-c3 (course) | 2.942 | 2.451 | 0.323 |
+| `main` | finetuned | 3.032 | 2.480 | 0.316 |
+
+- `main` − `v3fh-x4`: +0.090 [+0.004, +0.179] Mean boxes, final +0.029 [−0.076, +0.137].
+- With the course WM, D-32-X4 adds nothing over the actor alone: `v3fh-x4` − `v3fh-d1` = −0.013 [−0.103, +0.076].
+- Reading: the joint finetune does not improve the actor on its own (actor-alone success falls 6.1 points). Its gain
+  is in the WM: only the finetuned WM's ranking raises Mean boxes over the actor alone (Experiment A).
+- GPU types differ between these jobs (L40 for `v3-d1`, `v3fh-x4`; L40S for `v2-d1`, `v3fh-d1`; A40 for the rest).
+  The GPU changes the agent's numerics slightly, not its level: the submitted config gave 3.052 on L40 and 3.032 on
+  A40. `agent_s` does depend on the GPU, so only the `official` job's `agent_s` are compared.
+
+Offline evidence for the joint finetune ([notes/v3/joint](../notes/v3/joint/README.md#training-results-validation-ema-every-1000-steps)),
+validation, step 0 → 20,000: 16-block WM rollout error 0.0209 → 0.0049; latent variance and effective rank kept
+(0.166 → 0.131, 42.1 → 42.1); actor flow-matching loss back to its start (0.1716 → 0.1718).
 
 ## Analysis: what didn't work (selected)
 
@@ -90,8 +136,8 @@ Not selected, but documented: on-policy WM finetuning (v2 A5: lower MSE, no rank
 
 ## Analysis: failure cases
 
-- Final boxes trail Mean boxes (peak) by about 0.5–0.6 for every agent: see `main` in
-  [results/tables.md](results/tables.md).
+- Final boxes trail Mean boxes (peak) by 0.48–0.59 for every v3 agent, 0.55 for `main` (3.032 vs 2.480), and 0.72
+  for v2 ([results/tables.md](results/tables.md)). The course agents lose 0.24.
 - Replays of 11 such episodes ([notes/v3/official](../notes/v3/official/README.md#why-final-boxes-fall-short-of-peak-boxes-d-32-xmin-replays-2026-12-05),
   script [replay_drops.py](../notes/v3/official/replay_drops.py)): in 6 of 9 the tower stands while the hand holds
   the top box and falls 1–10 control steps after release; the agent never restacks in the ~330 steps left. Other

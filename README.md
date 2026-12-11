@@ -10,6 +10,20 @@ open loop for 4 blocks (2 s) before the next sample.
   [report/results/val300/](report/results/val300/) (one folder per run, one JSON per sample seed).
 - **Evidence for every number in the report:** [report/EVIDENCE.md](report/EVIDENCE.md).
 
+## Results
+
+300 val scenes × sample seeds 0, 2, 3 (900 episodes per row), official `planning/evaluate.py`. All three rows ran in
+one Slurm job on one NVIDIA A40 (commit `4b35450`).
+
+| Agent | Mean boxes | Final boxes | Success | ≥3 boxes | 4 boxes | `agent_s` / episode |
+|---|---|---|---|---|---|---|
+| Course policy, `--kind df` (course: 1.27) | 1.264 | 1.024 | 0.012 | 0.079 | 0.018 | 63.4 |
+| Course planner, `--kind goal` (course: 1.41) | 1.384 | 1.140 | 0.013 | 0.108 | 0.019 | 239.0 |
+| **Ours, `--kind D-32-X4`** | **3.032** | **2.480** | **0.316** | **0.722** | **0.386** | **58.0** |
+
+- Ours − course planner: +1.648 Mean boxes [+1.549, +1.748] (95% scene bootstrap, paired by scene and seed).
+- Compute ratio: 58.0 / 239.0 = **0.24** of the baseline planner's `agent_s` (limit 3), same GPU.
+
 The task, simulator and the five-stage course pipeline are described in [assignment/README.md](assignment/README.md)
 and [assignment/training/README.md](assignment/training/README.md).
 

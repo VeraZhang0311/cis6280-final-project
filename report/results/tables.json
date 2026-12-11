@@ -1,0 +1,1016 @@
+{
+ "runs": {
+  "main": {
+   "about": "Submitted config: final actor and WM, D-32-X4 (32 samples ranked by the WM, 4 blocks executed per sample).",
+   "kind": "D-32-X4",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 3.0322222222222224,
+   "final": 2.48,
+   "success": 0.31555555555555553,
+   "reached": {
+    "placed>=1": 0.9933333333333333,
+    "placed>=2": 0.9311111111111111,
+    "placed>=3": 0.7222222222222222,
+    "placed>=4": 0.38555555555555554
+   },
+   "agent_s": 58.02477777777778,
+   "episode_s": 82.34911111111113,
+   "per_seed_mean_boxes": {
+    "0": 3.1066666666666665,
+    "2": 3.0366666666666666,
+    "3": 2.953333333333333
+   },
+   "reports": [
+    {
+     "file": "final.actor.D-32-X4.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 1565.8,
+     "mean_max_placed": 3.1066666666666665
+    },
+    {
+     "file": "final.actor.D-32-X4.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 1580.9,
+     "mean_max_placed": 3.0366666666666666
+    },
+    {
+     "file": "final.actor.D-32-X4.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 1595.5,
+     "mean_max_placed": 2.953333333333333
+    }
+   ],
+   "environment": [
+    [
+     "kd-a40-0.grasp.maas",
+     "NVIDIA A40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "baseline-planner": {
+   "about": "Course baseline row 2: GoalPlanningAgent, 16 samples, subgoals every 80 steps, tau 0.25 (1.41).",
+   "kind": "goal",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 1.3844444444444444,
+   "final": 1.14,
+   "success": 0.013333333333333334,
+   "reached": {
+    "placed>=1": 0.8555555555555555,
+    "placed>=2": 0.4022222222222222,
+    "placed>=3": 0.10777777777777778,
+    "placed>=4": 0.01888888888888889
+   },
+   "agent_s": 239.04477777777777,
+   "episode_s": 266.9841111111111,
+   "per_seed_mean_boxes": {
+    "0": 1.3666666666666667,
+    "2": 1.4566666666666668,
+    "3": 1.33
+   },
+   "reports": [
+    {
+     "file": "df-smwm-c1-sigma04.policy.goal.candidates16_execute1_generate16_tau0.25.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "goal",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {
+      "candidates": 16,
+      "generate": 16,
+      "execute": 1,
+      "tau": 0.25
+     },
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 5060.9,
+     "mean_max_placed": 1.3666666666666667
+    },
+    {
+     "file": "df-smwm-c1-sigma04.policy.goal.candidates16_execute1_generate16_tau0.25.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "goal",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {
+      "candidates": 16,
+      "generate": 16,
+      "execute": 1,
+      "tau": 0.25
+     },
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 5075.6,
+     "mean_max_placed": 1.4566666666666668
+    },
+    {
+     "file": "df-smwm-c1-sigma04.policy.goal.candidates16_execute1_generate16_tau0.25.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "goal",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {
+      "candidates": 16,
+      "generate": 16,
+      "execute": 1,
+      "tau": 0.25
+     },
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 5095.2,
+     "mean_max_placed": 1.33
+    }
+   ],
+   "environment": [
+    [
+     "kd-a40-0.grasp.maas",
+     "NVIDIA A40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "baseline-policy": {
+   "about": "Course baseline row 1: LatentPolicyAgent, one sample, no goal (1.27).",
+   "kind": "df",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 1.2644444444444445,
+   "final": 1.0244444444444445,
+   "success": 0.012222222222222223,
+   "reached": {
+    "placed>=1": 0.8,
+    "placed>=2": 0.36777777777777776,
+    "placed>=3": 0.07888888888888888,
+    "placed>=4": 0.017777777777777778
+   },
+   "agent_s": 63.36577777777777,
+   "episode_s": 87.80066666666667,
+   "per_seed_mean_boxes": {
+    "0": 1.2,
+    "2": 1.3533333333333333,
+    "3": 1.24
+   },
+   "reports": [
+    {
+     "file": "df-smwm-c1-sigma04.policy.df.execute1_generate16.val-t4.wm-smwm-c3-model.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "df",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {
+      "generate": 16,
+      "execute": 1
+     },
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 1678.0,
+     "mean_max_placed": 1.2
+    },
+    {
+     "file": "df-smwm-c1-sigma04.policy.df.execute1_generate16.val-t4.wm-smwm-c3-model.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "df",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {
+      "generate": 16,
+      "execute": 1
+     },
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 1675.8,
+     "mean_max_placed": 1.3533333333333333
+    },
+    {
+     "file": "df-smwm-c1-sigma04.policy.df.execute1_generate16.val-t4.wm-smwm-c3-model.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "df",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {
+      "generate": 16,
+      "execute": 1
+     },
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 1672.0,
+     "mean_max_placed": 1.24
+    }
+   ],
+   "environment": [
+    [
+     "kd-a40-0.grasp.maas",
+     "NVIDIA A40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "joint-d1": {
+   "about": "Experiment A/B: final pair, one sample per block, no WM ranking.",
+   "kind": "D1-RANDOM",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.9322222222222223,
+   "final": 2.34,
+   "success": 0.26555555555555554,
+   "reached": {
+    "placed>=1": 0.9888888888888889,
+    "placed>=2": 0.9044444444444445,
+    "placed>=3": 0.6844444444444444,
+    "placed>=4": 0.35444444444444445
+   },
+   "agent_s": 79.59988888888888,
+   "episode_s": 107.45544444444444,
+   "per_seed_mean_boxes": {
+    "0": 2.9366666666666665,
+    "2": 2.973333333333333,
+    "3": 2.8866666666666667
+   },
+   "reports": [
+    {
+     "file": "final.actor.D1-RANDOM.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 2058.2,
+     "mean_max_placed": 2.9366666666666665
+    },
+    {
+     "file": "final.actor.D1-RANDOM.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 2048.0,
+     "mean_max_placed": 2.973333333333333
+    },
+    {
+     "file": "final.actor.D1-RANDOM.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 2070.9,
+     "mean_max_placed": 2.8866666666666667
+    }
+   ],
+   "environment": [
+    [
+     "kd-a40-0.grasp.maas",
+     "NVIDIA A40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "joint-d1-x4": {
+   "about": "Experiment A: final pair, one sample, 4 blocks executed per sample, no WM ranking.",
+   "kind": "D1-RANDOM-X4",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.8733333333333335,
+   "final": 2.3344444444444443,
+   "success": 0.2822222222222222,
+   "reached": {
+    "placed>=1": 0.9722222222222222,
+    "placed>=2": 0.8922222222222222,
+    "placed>=3": 0.6611111111111111,
+    "placed>=4": 0.3477777777777778
+   },
+   "agent_s": 19.638555555555552,
+   "episode_s": 40.63944444444444,
+   "per_seed_mean_boxes": {
+    "0": 2.91,
+    "2": 2.8666666666666667,
+    "3": 2.8433333333333333
+   },
+   "reports": [
+    {
+     "file": "final.actor.D1-RANDOM-X4.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 816.5,
+     "mean_max_placed": 2.91
+    },
+    {
+     "file": "final.actor.D1-RANDOM-X4.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 798.0,
+     "mean_max_placed": 2.8666666666666667
+    },
+    {
+     "file": "final.actor.D1-RANDOM-X4.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 788.6,
+     "mean_max_placed": 2.8433333333333333
+    }
+   ],
+   "environment": [
+    [
+     "kd-a40-0.grasp.maas",
+     "NVIDIA A40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "joint-d32": {
+   "about": "Experiment A: final pair, 32 samples ranked by the WM, 1 block executed per sample.",
+   "kind": "D-32",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.9433333333333334,
+   "final": 2.46,
+   "success": 0.2966666666666667,
+   "reached": {
+    "placed>=1": 0.9922222222222222,
+    "placed>=2": 0.92,
+    "placed>=3": 0.68,
+    "placed>=4": 0.3511111111111111
+   },
+   "agent_s": 149.606,
+   "episode_s": 179.27711111111114,
+   "per_seed_mean_boxes": {
+    "0": 2.89,
+    "2": 3.01,
+    "3": 2.93
+   },
+   "reports": [
+    {
+     "file": "final.actor.D-32.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 3532.9,
+     "mean_max_placed": 2.89
+    },
+    {
+     "file": "final.actor.D-32.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 3391.2,
+     "mean_max_placed": 3.01
+    },
+    {
+     "file": "final.actor.D-32.default.val-t4.wm-final-wm.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/actor.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/joint-intent0-s0/final/wm.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 3436.2,
+     "mean_max_placed": 2.93
+    }
+   ],
+   "environment": [
+    [
+     "kd-l40-0.grasp.maas",
+     "NVIDIA L40S",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "v2-d1": {
+   "about": "Experiment B: v2 goal-conditioned actor alone (mode A1: one sample per block, no WM ranking).",
+   "kind": "A1",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.4322222222222223,
+   "final": 1.711111111111111,
+   "success": 0.1688888888888889,
+   "reached": {
+    "placed>=1": 0.9133333333333333,
+    "placed>=2": 0.78,
+    "placed>=3": 0.5033333333333333,
+    "placed>=4": 0.23555555555555555
+   },
+   "agent_s": 65.3338888888889,
+   "episode_s": 87.08888888888889,
+   "per_seed_mean_boxes": {
+    "0": 2.4266666666666667,
+    "2": 2.4433333333333334,
+    "3": 2.4266666666666667
+   },
+   "reports": [
+    {
+     "file": "goal-actor-v2-a4-tail-seed0-20261104.step-020000.A1.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "A1",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-20261104/checkpoints/goal-actor-v2-a4-tail-seed0-20261104/step-020000.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 1723.5,
+     "mean_max_placed": 2.4266666666666667
+    },
+    {
+     "file": "goal-actor-v2-a4-tail-seed0-20261104.step-020000.A1.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "A1",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-20261104/checkpoints/goal-actor-v2-a4-tail-seed0-20261104/step-020000.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 1670.7,
+     "mean_max_placed": 2.4433333333333334
+    },
+    {
+     "file": "goal-actor-v2-a4-tail-seed0-20261104.step-020000.A1.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "A1",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v2-a4-20261104/checkpoints/goal-actor-v2-a4-tail-seed0-20261104/step-020000.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 1664.6,
+     "mean_max_placed": 2.4266666666666667
+    }
+   ],
+   "environment": [
+    [
+     "kd-l40-0.grasp.maas",
+     "NVIDIA L40S",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "v3-d1": {
+   "about": "Experiment B: v3 actor alone.",
+   "kind": "D1-RANDOM",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.8577777777777778,
+   "final": 2.381111111111111,
+   "success": 0.28444444444444444,
+   "reached": {
+    "placed>=1": 0.9477777777777778,
+    "placed>=2": 0.8766666666666667,
+    "placed>=3": 0.6777777777777778,
+    "placed>=4": 0.35555555555555557
+   },
+   "agent_s": 58.402222222222214,
+   "episode_s": 78.06066666666668,
+   "per_seed_mean_boxes": {
+    "0": 2.703333333333333,
+    "2": 2.9266666666666667,
+    "3": 2.9433333333333334
+   },
+   "reports": [
+    {
+     "file": "v3-distill-s0.policy.D1-RANDOM.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3-distill-s0/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 1503.8,
+     "mean_max_placed": 2.703333333333333
+    },
+    {
+     "file": "v3-distill-s0.policy.D1-RANDOM.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3-distill-s0/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 1498.1,
+     "mean_max_placed": 2.9266666666666667
+    },
+    {
+     "file": "v3-distill-s0.policy.D1-RANDOM.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3-distill-s0/policy.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 1493.1,
+     "mean_max_placed": 2.9433333333333334
+    }
+   ],
+   "environment": [
+    [
+     "dj-l40-0.grasp.maas",
+     "NVIDIA L40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "v3fh-d1": {
+   "about": "Experiment B: v3-FH actor alone, before the joint finetune.",
+   "kind": "D1-RANDOM",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.9555555555555557,
+   "final": 2.457777777777778,
+   "success": 0.32666666666666666,
+   "reached": {
+    "placed>=1": 0.9544444444444444,
+    "placed>=2": 0.9055555555555556,
+    "placed>=3": 0.7,
+    "placed>=4": 0.39555555555555555
+   },
+   "agent_s": 56.08477777777778,
+   "episode_s": 80.85344444444443,
+   "per_seed_mean_boxes": {
+    "0": 2.94,
+    "2": 2.94,
+    "3": 2.986666666666667
+   },
+   "reports": [
+    {
+     "file": "v3fh-s0.best.D1-RANDOM.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 1583.6,
+     "mean_max_placed": 2.94
+    },
+    {
+     "file": "v3fh-s0.best.D1-RANDOM.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 1550.0,
+     "mean_max_placed": 2.94
+    },
+    {
+     "file": "v3fh-s0.best.D1-RANDOM.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D1-RANDOM",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 1562.6,
+     "mean_max_placed": 2.986666666666667
+    }
+   ],
+   "environment": [
+    [
+     "kd-l40-0.grasp.maas",
+     "NVIDIA L40S",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  },
+  "v3fh-x4": {
+   "about": "Experiment B: the submitted planner with the pair before the joint finetune (v3-FH actor, course WM).",
+   "kind": "D-32-X4",
+   "episodes": 900,
+   "scenes": 300,
+   "mean_boxes": 2.942222222222222,
+   "final": 2.451111111111111,
+   "success": 0.3233333333333333,
+   "reached": {
+    "placed>=1": 0.9566666666666667,
+    "placed>=2": 0.8955555555555555,
+    "placed>=3": 0.6977777777777778,
+    "placed>=4": 0.39222222222222225
+   },
+   "agent_s": 36.82244444444444,
+   "episode_s": 52.67666666666667,
+   "per_seed_mean_boxes": {
+    "0": 2.9766666666666666,
+    "2": 2.9433333333333334,
+    "3": 2.9066666666666667
+   },
+   "reports": [
+    {
+     "file": "v3fh-s0.best.D-32-X4.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 0,
+     "episodes": 300,
+     "wall_s": 1010.9,
+     "mean_max_placed": 2.9766666666666666
+    },
+    {
+     "file": "v3fh-s0.best.D-32-X4.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample2.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 2,
+     "episodes": 300,
+     "wall_s": 1018.1,
+     "mean_max_placed": 2.9433333333333334
+    },
+    {
+     "file": "v3fh-s0.best.D-32-X4.default.val-t4.wm-smwm-c3-model.scripted-val300-every80.seed100000-n300-h1795.sample3.json",
+     "code": "4b3545097f51cbd916abeaf15b0e57cf49d82799",
+     "kind": "D-32-X4",
+     "policy": "/mnt/projects/ll/tianzizh/cis6280-v3-distill-20261201-01/checkpoints/v3fh-s0/best.pt",
+     "world_model": "/mnt/projects/ll/tianzizh/cis6280-final-project/checkpoints/jepa/smwm-c3/model.pt",
+     "config": {},
+     "sample_seed": 3,
+     "episodes": 300,
+     "wall_s": 1016.9,
+     "mean_max_placed": 2.9066666666666667
+    }
+   ],
+   "environment": [
+    [
+     "dj-l40-0.grasp.maas",
+     "NVIDIA L40",
+     "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+    ]
+   ]
+  }
+ },
+ "tables": {
+  "official": {
+   "title": "Official results: 300 val scenes x sample seeds 0, 2, 3",
+   "runs": [
+    "baseline-policy",
+    "baseline-planner",
+    "main"
+   ],
+   "diffs": [
+    {
+     "a": "main",
+     "b": "baseline-planner",
+     "pairs": 900,
+     "mean_boxes": 1.6477777777777778,
+     "mean_boxes_ci": [
+      1.5488888888888892,
+      1.7477777777777779
+     ],
+     "final": 1.34,
+     "final_ci": [
+      1.2233333333333334,
+      1.4533333333333334
+     ],
+     "success": 0.3022222222222222,
+     "success_ci": [
+      0.2633333333333333,
+      0.3388888888888889
+     ]
+    },
+    {
+     "a": "main",
+     "b": "baseline-policy",
+     "pairs": 900,
+     "mean_boxes": 1.7677777777777777,
+     "mean_boxes_ci": [
+      1.6644444444444444,
+      1.8644444444444441
+     ],
+     "final": 1.4555555555555555,
+     "final_ci": [
+      1.336638888888889,
+      1.5633333333333332
+     ],
+     "success": 0.30333333333333334,
+     "success_ci": [
+      0.26555555555555554,
+      0.34
+     ]
+    }
+   ]
+  },
+  "experiment-a": {
+   "title": "Experiment A: with and without world-model ranking (final actor and WM)",
+   "runs": [
+    "joint-d1",
+    "joint-d32",
+    "joint-d1-x4",
+    "main"
+   ],
+   "diffs": [
+    {
+     "a": "joint-d32",
+     "b": "joint-d1",
+     "pairs": 900,
+     "mean_boxes": 0.011111111111111112,
+     "mean_boxes_ci": [
+      -0.06888888888888887,
+      0.08888888888888888
+     ],
+     "final": 0.12,
+     "final_ci": [
+      0.021083333333333332,
+      0.21555555555555553
+     ],
+     "success": 0.03111111111111111,
+     "success_ci": [
+      -0.006666666666666668,
+      0.06888888888888887
+     ]
+    },
+    {
+     "a": "main",
+     "b": "joint-d1-x4",
+     "pairs": 900,
+     "mean_boxes": 0.15888888888888889,
+     "mean_boxes_ci": [
+      0.07555555555555557,
+      0.23777777777777775
+     ],
+     "final": 0.14555555555555555,
+     "final_ci": [
+      0.04777777777777779,
+      0.24336111111111097
+     ],
+     "success": 0.03333333333333333,
+     "success_ci": [
+      -0.004444444444444442,
+      0.07
+     ]
+    },
+    {
+     "a": "joint-d1-x4",
+     "b": "joint-d1",
+     "pairs": 900,
+     "mean_boxes": -0.058888888888888886,
+     "mean_boxes_ci": [
+      -0.14891666666666664,
+      0.02666666666666667
+     ],
+     "final": -0.005555555555555556,
+     "final_ci": [
+      -0.10894444444444445,
+      0.09336111111111098
+     ],
+     "success": 0.016666666666666666,
+     "success_ci": [
+      -0.02222222222222222,
+      0.055555555555555546
+     ]
+    },
+    {
+     "a": "main",
+     "b": "joint-d32",
+     "pairs": 900,
+     "mean_boxes": 0.08888888888888889,
+     "mean_boxes_ci": [
+      0.01886111111111111,
+      0.16444444444444445
+     ],
+     "final": 0.02,
+     "final_ci": [
+      -0.07333333333333333,
+      0.11333333333333333
+     ],
+     "success": 0.01888888888888889,
+     "success_ci": [
+      -0.018888888888888886,
+      0.056666666666666664
+     ]
+    },
+    {
+     "a": "main",
+     "b": "joint-d1",
+     "pairs": 900,
+     "mean_boxes": 0.1,
+     "mean_boxes_ci": [
+      0.014444444444444447,
+      0.1822222222222222
+     ],
+     "final": 0.14,
+     "final_ci": [
+      0.03666666666666668,
+      0.24224999999999983
+     ],
+     "success": 0.05,
+     "success_ci": [
+      0.00888888888888889,
+      0.08999999999999998
+     ]
+    }
+   ]
+  },
+  "experiment-b": {
+   "title": "Experiment B: one stage at a time",
+   "runs": [
+    "baseline-policy",
+    "v2-d1",
+    "v3-d1",
+    "v3fh-d1",
+    "joint-d1",
+    "v3fh-x4",
+    "main"
+   ],
+   "diffs": [
+    {
+     "a": "v2-d1",
+     "b": "baseline-policy",
+     "pairs": 900,
+     "mean_boxes": 1.1677777777777778,
+     "mean_boxes_ci": [
+      1.0566666666666666,
+      1.2677777777777777
+     ],
+     "final": 0.6866666666666666,
+     "final_ci": [
+      0.5855555555555556,
+      0.79
+     ],
+     "success": 0.15666666666666668,
+     "success_ci": [
+      0.13,
+      0.18333333333333332
+     ]
+    },
+    {
+     "a": "v3-d1",
+     "b": "v2-d1",
+     "pairs": 900,
+     "mean_boxes": 0.4255555555555556,
+     "mean_boxes_ci": [
+      0.3299722222222222,
+      0.5200277777777776
+     ],
+     "final": 0.67,
+     "final_ci": [
+      0.5621666666666667,
+      0.7766666666666666
+     ],
+     "success": 0.11555555555555555,
+     "success_ci": [
+      0.08,
+      0.15444444444444444
+     ]
+    },
+    {
+     "a": "v3fh-d1",
+     "b": "v3-d1",
+     "pairs": 900,
+     "mean_boxes": 0.09777777777777778,
+     "mean_boxes_ci": [
+      0.016666666666666666,
+      0.18113888888888874
+     ],
+     "final": 0.07666666666666666,
+     "final_ci": [
+      -0.024444444444444432,
+      0.1789166666666665
+     ],
+     "success": 0.042222222222222223,
+     "success_ci": [
+      0.005527777777777775,
+      0.07891666666666652
+     ]
+    },
+    {
+     "a": "joint-d1",
+     "b": "v3fh-d1",
+     "pairs": 900,
+     "mean_boxes": -0.023333333333333334,
+     "mean_boxes_ci": [
+      -0.10669444444444445,
+      0.06333333333333334
+     ],
+     "final": -0.11777777777777777,
+     "final_ci": [
+      -0.2133611111111111,
+      -0.012222222222222232
+     ],
+     "success": -0.06111111111111111,
+     "success_ci": [
+      -0.09777777777777777,
+      -0.021111111111111112
+     ]
+    },
+    {
+     "a": "v3fh-x4",
+     "b": "v3fh-d1",
+     "pairs": 900,
+     "mean_boxes": -0.013333333333333334,
+     "mean_boxes_ci": [
+      -0.10336111111111111,
+      0.07555555555555554
+     ],
+     "final": -0.006666666666666667,
+     "final_ci": [
+      -0.12,
+      0.10555555555555554
+     ],
+     "success": -0.0033333333333333335,
+     "success_ci": [
+      -0.04666666666666666,
+      0.03777777777777778
+     ]
+    },
+    {
+     "a": "main",
+     "b": "v3fh-x4",
+     "pairs": 900,
+     "mean_boxes": 0.09,
+     "mean_boxes_ci": [
+      0.004444444444444446,
+      0.17891666666666653
+     ],
+     "final": 0.028888888888888888,
+     "final_ci": [
+      -0.07555555555555554,
+      0.13666666666666666
+     ],
+     "success": -0.0077777777777777776,
+     "success_ci": [
+      -0.04669444444444445,
+      0.031111111111111107
+     ]
+    }
+   ]
+  }
+ },
+ "compute": {
+  "main_agent_s": 58.02477777777778,
+  "baseline_planner_agent_s": 239.04477777777777,
+  "ratio": 0.2427360192395381,
+  "same_node": true,
+  "main_environment": [
+   [
+    "kd-a40-0.grasp.maas",
+    "NVIDIA A40",
+    "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+   ]
+  ],
+  "baseline_environment": [
+   [
+    "kd-a40-0.grasp.maas",
+    "NVIDIA A40",
+    "4b3545097f51cbd916abeaf15b0e57cf49d82799"
+   ]
+  ]
+ },
+ "performance_points": 20
+}
