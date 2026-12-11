@@ -14,6 +14,8 @@ from assignment.training.training.policy import (
 
 MODEL_TYPE = 'goal-df-policy-v2'
 GOAL_FEATURES = 'normalized_current,goal_minus_current,current_times_goal_minus_current'
+ADALN_MODEL_TYPE = 'goal-adaln-policy-v1'
+ADALN_GOAL_FEATURES = 'normalized_current,normalized_goal,goal_minus_current'
 HORIZON = 16
 MAX_SIGMA = .04
 A4_PARENT_SHA256 = 'd039fbba25eabb9b976fff945afd6b59031cbbf11df5f916a5671dd774e234bf'
@@ -89,16 +91,69 @@ class GoalDFPolicy(DFPolicy):
                     sampling=dict(n_steps=10, lag=0), time_to_goal_input=False)
 
 
+class GoalAdaLNPolicy(DFPolicy):
+    """Subgoal-conditioned actor: [current, goal, goal-current] enters through AdaLN.
+
+    The observation token is still obs_in(current). A zero-initialized MLP maps the
+    concatenated normalized current latent, goal latent and their difference to a
+    width-`dim` embedding that is added to the AdaLN condition of every token, so
+    the goal changes shift/scale/gate in every Transformer block and in the output
+    head. At initialization the embedding is zero and the actor equals its parent.
+    """
+
+    MODEL_TYPE = ADALN_MODEL_TYPE
+
+    def __init__(self, cfg, adapter_hidden=None):
+        if cfg.context != 1 or cfg.horizon != HORIZON:
+            raise ValueError('v2 requires context=1 and horizon=16')
+        super().__init__(cfg)
+        self.adapter_hidden = cfg.dim if adapter_hidden is None else adapter_hidden
+        if self.adapter_hidden <= 0:
+            raise ValueError('adapter_hidden must be positive')
+        self.goal_cond = nn.Sequential(nn.Linear(3*cfg.latent_dim, self.adapter_hidden), nn.SiLU(),
+                                       nn.Linear(self.adapter_hidden, cfg.dim))
+        nn.init.zeros_(self.goal_cond[-1].weight)
+        nn.init.zeros_(self.goal_cond[-1].bias)
+
+    from_official = classmethod(GoalDFPolicy.from_official.__func__)
+
+    def goal_embedding(self, current, goal):
+        return self.goal_cond(torch.cat((current, goal, goal-current), -1))
+
+    def forward(self, current, goal, x, t):
+        expected = (len(x), 1, self.cfg.latent_dim)
+        if current.shape != expected or goal.shape != expected:
+            raise ValueError(f'current and goal must both have shape {expected}')
+        return self._velocity(self.obs_in(current), x, t, cond_offset=self.goal_embedding(current, goal))
+
+    loss = GoalDFPolicy.loss
+    sample = GoalDFPolicy.sample
+
+    def interface(self):
+        return dict(goal_features=ADALN_GOAL_FEATURES, normalization='shared_train_latent_mean_std',
+                    current_shape=[1, self.cfg.latent_dim], goal_shape=[1, self.cfg.latent_dim],
+                    conditioning='adaln_additive_all_tokens',
+                    adapter=dict(input_dim=3*self.cfg.latent_dim, hidden_dim=self.adapter_hidden,
+                                 output_dim=self.cfg.dim, activation='SiLU', final_init='zero'),
+                    sampling=dict(n_steps=10, lag=0), time_to_goal_input=False)
+
+
+GoalDFPolicy.MODEL_TYPE = MODEL_TYPE
+GOAL_POLICY_TYPES = {MODEL_TYPE: GoalDFPolicy, ADALN_MODEL_TYPE: GoalAdaLNPolicy}
+ARCHITECTURES = {'adapter': GoalDFPolicy, 'adaln': GoalAdaLNPolicy}
+
+
 def save_goal_policy(path, model, info):
-    torch.save(dict(model_type=MODEL_TYPE, config=asdict(model.cfg), interface=model.interface(),
+    torch.save(dict(model_type=model.MODEL_TYPE, config=asdict(model.cfg), interface=model.interface(),
                     state_dict=model.state_dict(), info=info), path)
 
 
 def load_goal_policy(path, device='cpu'):
     ckpt = torch.load(path, map_location=device, weights_only=False)
-    if ckpt.get('model_type') != MODEL_TYPE:
-        raise ValueError(f'Expected an explicitly typed {MODEL_TYPE} checkpoint')
-    model = GoalDFPolicy(PolicyConfig(**ckpt['config']), ckpt['interface']['adapter']['hidden_dim']).to(device)
+    if ckpt.get('model_type') not in GOAL_POLICY_TYPES:
+        raise ValueError(f'Expected an explicitly typed goal checkpoint: {sorted(GOAL_POLICY_TYPES)}')
+    cls = GOAL_POLICY_TYPES[ckpt['model_type']]
+    model = cls(PolicyConfig(**ckpt['config']), ckpt['interface']['adapter']['hidden_dim']).to(device)
     if ckpt['interface'] != model.interface():
         raise ValueError('Unsupported goal features, normalization or adapter interface')
     model.load_state_dict(ckpt['state_dict'], strict=True)

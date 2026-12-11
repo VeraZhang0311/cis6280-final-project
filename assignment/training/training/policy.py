@@ -163,11 +163,18 @@ class DFPolicy(nn.Module):
         """z: (B, C, latent), x: noisy actions (B, h, action), t: (B, h) noise levels -> velocity (B, h, action)."""
         return self._velocity(self.obs_in(z), x, t)
 
-    def _velocity(self, obs_tokens, x, t):
-        """Shared transformer; goal conditioning only changes the observation token."""
+    def _velocity(self, obs_tokens, x, t, cond_offset=None):
+        """Shared transformer.
+
+        cond_offset (B, 1, dim), if given, is added to the AdaLN condition of every
+        token (DiT-style c = t_emb + y_emb), so it modulates every block and the head.
+        None leaves the original computation untouched.
+        """
         c, h = obs_tokens.size(1), x.size(1)
         tokens = torch.cat([obs_tokens, self.act_in(x)], 1)+self.pos[:, :c+h]
         cond = torch.cat([self.obs_cond.expand(len(obs_tokens), c, -1), self.t_embed(timestep_embedding(t, 256))], 1)
+        if cond_offset is not None:
+            cond = cond+cond_offset
         mask = self.mask[:c+h, :c+h]
         for block in self.blocks:
             tokens = block(tokens, cond, mask)

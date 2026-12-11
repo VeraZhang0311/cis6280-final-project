@@ -8,7 +8,9 @@ import numpy as np
 import torch
 
 from assignment.training.data.cache import RAW_ACTION_DIM, STRIDE
-from assignment.training.training.goal_policy import HORIZON, load_goal_policy, validate_a4_checkpoint
+from assignment.training.training.goal_policy import (
+    ADALN_MODEL_TYPE, HORIZON, load_goal_policy, validate_a4_checkpoint,
+)
 from assignment.training.training.jepa import amp_dtype, load_model
 
 CANDIDATES = {'A1': 1, 'A2': 16, 'A3': 16, 'A4-16': 16, 'A4-32': 32,
@@ -17,7 +19,9 @@ CANDIDATES = {'A1': 1, 'A2': 16, 'A3': 16, 'A4-16': 16, 'A4-32': 32,
               'A4-32-T1-L4-HOLD': 32, 'A4-32-T1-HOLD-MEAN': 32,
               'A4-32-T1-HOLD-WORST': 32, 'A4-32-T1-IDLE': 32,
               'A4-32-T1-LOWACT': 32, 'A4-32-T1-GATED': 32,
-              'A5-16': 16, 'A5-32': 32}
+              'A5-16': 16, 'A5-32': 32,
+              # AdaLN subgoal-conditioned actor, scored exactly like A4-16/A4-32 (A2 rule).
+              'G-16': 16, 'G-32': 32}
 MODES = tuple(CANDIDATES)
 SWITCH_TAU = .25
 NEXT_GOAL_WEIGHT = .25
@@ -101,7 +105,7 @@ def select_candidate(active_distances, mode, threshold, next_distances=None, nex
     next_distances contains only each candidate's terminal distance to next goal.
     No observed state or real active index is changed here.
     """
-    if mode in ('A4-16', 'A4-32', 'A5-16', 'A5-32'):
+    if mode in ('A4-16', 'A4-32', 'A5-16', 'A5-32', 'G-16', 'G-32'):
         mode = 'A2'
     if mode not in ('A2', 'A3', *TRAJECTORY_SPECS):
         raise ValueError('Unknown candidate-selection mode')
@@ -229,6 +233,11 @@ class GoalActorAgent:
             validate_a4_checkpoint(self.info, a4_cumulative_step)
         if mode.startswith('A5-'):
             validate_a4_checkpoint(self.info, 120000)
+        adaln = getattr(self.policy, 'MODEL_TYPE', None) == ADALN_MODEL_TYPE
+        if mode.startswith('A') and adaln:
+            raise ValueError('A* modes are locked to the adapter actor; use G-16/G-32 for the AdaLN actor')
+        if mode.startswith('G-') and not adaln:
+            raise ValueError(f'{mode} requires a {ADALN_MODEL_TYPE} checkpoint')
         wm_path = Path(world_model or self.info['encoder'])
         if not wm_path.is_file():
             raise FileNotFoundError(f'Pass world_model with the frozen encoder checkpoint: {wm_path}')

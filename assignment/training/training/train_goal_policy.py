@@ -18,7 +18,7 @@ import numpy as np
 import torch
 
 from assignment.training.training.goal_policy import (
-    FutureGoalData, GoalDFPolicy, HORIZON, MAX_SIGMA, MODEL_TYPE, load_goal_policy, save_goal_policy,
+    ARCHITECTURES, FutureGoalData, HORIZON, MAX_SIGMA, load_goal_policy, save_goal_policy,
 )
 from assignment.training.training.jepa import amp_dtype, autocast
 
@@ -190,6 +190,10 @@ def parser():
     p.add_argument('--resume', action='store_true', help='Recover --out/train-state.pt after interruption')
     p.add_argument('--val-batch', type=int, default=512)
     p.add_argument('--adapter-hidden', type=int, default=None, help='Defaults to the official Transformer width')
+    p.add_argument('--architecture', choices=sorted(ARCHITECTURES),
+                   help='Goal conditioning for a new actor from --init-policy: adapter (A4 residual '
+                        'observation-token adapter, default) or adaln ([current, goal, goal-current] '
+                        'into every AdaLN). A --init-goal-policy keeps its own architecture.')
     p.add_argument('--include-tail', action='store_true', help='A4: all valid anchors, K uniform in 1..R, masked tail padding')
     p.add_argument('--expected-init-sha256', help='Require the exact warm-start checkpoint content hash')
     p.add_argument('--expected-prior-steps', type=int, help='Require the parent cumulative optimizer step count')
@@ -211,6 +215,8 @@ def validate_args(args):
         raise ValueError('Invalid optimizer or EMA settings')
     if args.microbatch > args.batch:
         raise ValueError('microbatch cannot exceed effective batch')
+    if args.architecture and args.init_goal_policy:
+        raise ValueError('--architecture applies to --init-policy; a goal warm start keeps its architecture')
     if args.init_training_state and not args.init_goal_policy:
         raise ValueError('--init-training-state requires --init-goal-policy')
     if args.include_tail and (not args.init_goal_policy or args.init_training_state):
@@ -241,7 +247,8 @@ def run(args):
         prior_steps = original_info.get('cumulative_step', original_info['step'])
         phase = original_info.get('training_phase', 1)+1
     else:
-        model, original_info = GoalDFPolicy.from_official(init_path, args.adapter_hidden, device)
+        model, original_info = ARCHITECTURES[args.architecture or 'adapter'].from_official(
+            init_path, args.adapter_hidden, device)
         prior_steps, phase = 0, 1
     if args.expected_prior_steps is not None and prior_steps != args.expected_prior_steps:
         raise ValueError('Initialization cumulative steps differ from the locked parent')
@@ -265,9 +272,9 @@ def run(args):
         math.pi*min(1., s/args.steps))))
     info = dict(
         args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
-        code=code_identity(), model_type=MODEL_TYPE, interface=model.interface(), config=asdict(model.cfg),
+        code=code_identity(), model_type=model.MODEL_TYPE, interface=model.interface(), config=asdict(model.cfg),
         init_policy=dict(path=str(init_path.resolve()), sha256=init_hash,
-                         model_type=MODEL_TYPE if args.init_goal_policy else 'df-policy-v1',
+                         model_type=model.MODEL_TYPE if args.init_goal_policy else 'df-policy-v1',
                          parent_step=original_info.get('step') if args.init_goal_policy else None),
         training_phase=phase, prior_optimizer_steps=prior_steps,
         init_rng_state=(dict(path=str(args.init_training_state.resolve()),
@@ -306,7 +313,8 @@ def run(args):
                           warmup=args.warmup, gradient_clip_norm=1., ema=args.ema,
                           ema_schedule='min(ema,(1+step)/(10+step))',
                           initialization='new AdamW and LR schedule; EMA starts from the initialization actor',
-                          trainable='actor backbone and goal_adapter only; no encoder or WM instantiated'),
+                          trainable=('actor backbone and goal_cond (AdaLN) only' if model.MODEL_TYPE.startswith('goal-adaln')
+                                     else 'actor backbone and goal_adapter only')+'; no encoder or WM instantiated'),
         rng=dict(seed=args.seed, data_generator='cpu', flow_generator=str(device),
                  initialization='parent_phase_end' if args.init_training_state else 'manual_seed',
                  validation_data_seed=1234, validation_flow_seed=1235),

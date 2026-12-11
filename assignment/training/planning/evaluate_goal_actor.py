@@ -17,7 +17,7 @@ MODES = ('A1', 'A2', 'A3', 'A4-16', 'A4-32', 'A4-32-T1', 'A4-32-T2',
          'A4-32-T1-L4', 'A4-32-T1-H8', 'A4-32-T1-H12',
          'A4-32-T1-L4-HOLD', 'A4-32-T1-HOLD-MEAN', 'A4-32-T1-HOLD-WORST',
          'A4-32-T1-IDLE', 'A4-32-T1-LOWACT', 'A4-32-T1-GATED',
-         'A5-16', 'A5-32')
+         'A5-16', 'A5-32', 'G-16', 'G-32')
 _agents = {}
 
 
@@ -262,7 +262,7 @@ def summarize(episodes, target=4):
 
 def paired_comparisons(results, draws=2000):
     comparisons = {}
-    for left, right in (('A2', 'A1'), ('A3', 'A2'), ('A4-16', 'A2'), ('A4-32', 'A4-16'),
+    for left, right in (('A2', 'A1'), ('A3', 'A2'), ('A4-16', 'A2'), ('A4-32', 'A4-16'), ('G-32', 'G-16'),
                         ('A4-32-T1', 'A4-32'), ('A4-32-T2', 'A4-32'),
                         ('A4-32-T2', 'A4-32-T1'),
                         ('A4-32-T1-L4', 'A4-32-T1'),
@@ -461,6 +461,10 @@ def main(argv=None):
     policy, training_info = load_goal_policy(args.policy)
     if any(mode.startswith('A4-') for mode in args.groups):
         validate_a4_checkpoint(training_info, args.a4_cumulative_step)
+    from assignment.training.training.goal_policy import ADALN_MODEL_TYPE
+    adaln = policy.MODEL_TYPE == ADALN_MODEL_TYPE
+    if any(mode.startswith('G-') != adaln for mode in args.groups):
+        parser.error('G-16/G-32 groups require an AdaLN goal actor, and it can only run G groups')
     wm_info = None
     if a5:
         from assignment.training.training.jepa import load_model
@@ -488,12 +492,13 @@ def main(argv=None):
                                             'A4-32-T1-HOLD-WORST': 32,
                                             'A4-32-T1-IDLE': 32, 'A4-32-T1-LOWACT': 32,
                                             'A4-32-T1-GATED': 32,
-                                            'A5-16': 16, 'A5-32': 32},
+                                            'A5-16': 16, 'A5-32': 32, 'G-16': 16, 'G-32': 32},
                                 generate=16, execute=1, n_steps=10,
                                 lag=0, switch_tau=.25, next_goal_weight=.25, score_epsilon=1e-8,
                                 action_handling='unnormalize, clip to [-1,1], renormalize for WM/history',
                                 goal_switch='real observation only; strict distance < tau * reference_gap',
                                 A2='min over future blocks 1..16',
+                                G='AdaLN goal actor ([current, goal, goal-current]); A2 scoring',
                                 T1='normalized arrival distance + 0.05 * arrival/H + 0.25 * terminal distance',
                                 T2='normalized arrival distance + 0.05 * arrival/H + 0.50 * terminal distance',
                                 T1_L4='T1 with 0.25 * mean normalized distance over blocks 13..16',
