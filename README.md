@@ -8,6 +8,8 @@ open loop for 4 blocks (2 s) before the next sample.
 - **Submitted config:** the final actor and WM with `--kind D-32-X4` (below).
 - **Results:** [report/results/tables.md](report/results/tables.md), built from the `evaluate.py` JSON files in
   [report/results/val300/](report/results/val300/) (one folder per run, one JSON per sample seed).
+- **Report:** [report/final/report.pdf](report/final/report.pdf) (LaTeX source and figure script in
+  [report/final/](report/final/)).
 - **Evidence for every number in the report:** [report/EVIDENCE.md](report/EVIDENCE.md).
 
 ## Results

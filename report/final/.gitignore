@@ -1,0 +1,8 @@
+# LaTeX build files and figure previews
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+figures/*.png

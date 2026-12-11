@@ -1,0 +1,517 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\newcommand{\coderepo}{\url{https://github.com/VeraZhang0311/cis6280-final-project/tree/tianzi/final-submission}}
+\newcommand{\pp}{\,pp}
+\newcommand{\ci}[2]{{\footnotesize[#1, #2]}}
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[#1]}}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+
+\title{\textbf{Planning with a Distilled Goal Actor and a Jointly Finetuned World Model\\for Four-Box Stacking}\\[4pt]
+\large CIS 6280 Final Project --- Training Track}
+\author{Tianzi Zhang \and Emoo Wang \and Ruiming Zhang \and Shafaa Munjal}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We replace the course's goal-free action policy with a goal-conditioned rectified-flow actor that is distilled
+only from demonstrations that stacked all four boxes, finetune the image encoder, world model and actor together on
+the pixels of those demonstrations, and plan with the world model: 32 sampled action chunks are ranked by how close
+their imagined latents come to the active subgoal, and the best chunk is executed open loop for two seconds. On the
+official benchmark (300 validation scenes $\times$ sample seeds 0, 2, 3) the agent reaches \textbf{3.03 Mean boxes}
+against 1.27 and 1.41 for the course baselines, with 0.24$\times$ the course planner's agent time. Most of the gain
+comes from the actor; world-model ranking adds 0.16 boxes once a sample is committed for several blocks, and only
+after the joint finetune. Code: \coderepo.
+\end{abstract}
+
+%=====================================================================================================================
+\section{Problem and hypothesis}
+%=====================================================================================================================
+
+\textbf{Task.} A simulated 25-DoF Sharpa Wave hand must stack four boxes in a goal zone. The agent sees a 128\,px
+render of a front and a side camera, tiled side by side, every 5 control steps (one \emph{block}, 0.5\,s at 10\,Hz),
+and returns the next 5 actions. An episode lasts 1{,}795 control steps. The course provides, per scene, a sequence
+of subgoal images rendered every 80 steps along a scripted reference solution. The official metric, \emph{Mean
+boxes}, is the mean over episodes of the peak number of boxes stacked in the goal zone (boxes touched by the hand do
+not count). The course baselines are a goal-free diffusion-forcing policy (1.27) and a planner that ranks 16 of its
+samples with the course world model (1.41).
+
+\textbf{Diagnosis.} The baseline planner gains only 0.14 boxes over its own policy: ranking cannot help much when
+few of the proposals complete a stack. The policy is not conditioned on the goal and was trained on all
+low-noise demonstrations, including those that do not complete the stack; 80\% of its episodes place one box but
+only 8\% reach three.
+
+\textbf{Hypotheses.}
+\begin{itemize}
+\setlength\itemsep{1pt}
+\item[\textbf{H1}] The proposals are the bottleneck. An actor conditioned on the active subgoal and its own recent
+history, and trained only on complete stacks, raises Mean boxes far more than a better ranking of the course
+policy's samples.
+\item[\textbf{H2}] World-model ranking pays off when the agent commits to a sampled chunk for several blocks, and only
+if the world model is accurate on the actor's own data. Finetuning the encoder, world model and actor together on
+the actor's training episodes makes the ranking useful.
+\end{itemize}
+
+%=====================================================================================================================
+\section{Method}
+%=====================================================================================================================
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/method.pdf}
+\caption{The agent at a decision. The encoder maps the current frame and the subgoal images to latents; the actor
+samples 32 chunks of 16 blocks, conditioned on the current latent, the active subgoal and its history; the world
+model imagines each chunk; the chunk whose imagined latents come closest to the active subgoal is executed for 4
+blocks. Blue components are trained by us (encoder and world model initialized from the course's \texttt{smwm-c3}).}
+\label{fig:method}
+\end{figure}
+
+Figure~\ref{fig:method} shows the agent. It has three learned parts: the course's encoder $E$ and world model
+$f_\phi$, a new goal actor $\pi_\theta$, and a joint finetune of all three. Training uses three stages: distill the
+actor (\S\ref{sec:actor}), finetune everything jointly (\S\ref{sec:joint}), and plan (\S\ref{sec:planner}).
+
+\subsection{Data}
+We use only the course's released teacher dataset (\texttt{bc-noise-4cube-20k}: a scripted teacher with injected
+action noise of scale $\sigma$). We keep train/val episodes with $\sigma\le 0.04$ that placed all four boxes:
+3{,}652 training and 484 validation episodes (1.09\,M training anchors, one per block before the teacher's stop).
+For each anchor $a$ the goal is the latent $K$ blocks later in the same episode, $K\sim\mathcal U\{1,\dots,R\}$ with
+$R=\min(16, \text{remaining blocks})$; action targets after block $R$ are masked.
+
+\subsection{Goal actor (v3-FH)}\label{sec:actor}
+Let $z_t\in\mathbb R^{192}$ be the encoder latent of the current frame and $g$ the latent of the goal frame, both
+normalized with the training statistics. The actor generates a chunk $A=(a_1,\dots,a_{16})$ of 16 future blocks,
+$a_i\in\mathbb R^{125}$ (5 control steps $\times$ 25 joints, normalized). It is a transformer (width 512, depth 8, 8
+heads, MLP 2048, 40.1\,M parameters) with 12 condition tokens followed by 16 action tokens:
+\begin{itemize}
+\setlength\itemsep{1pt}
+\item one observation token $\mathrm{MLP}\big([\,z_t,\; g-z_t,\; z_t\odot(g-z_t)\,]\big)$;
+\item three frame tokens, $\mathrm{MLP}(z_{t-k})$ for $k=1,2,3$;
+\item eight action tokens, $\mathrm{Linear}(a^{\text{exec}}_{t-k})$ for the blocks executed after frames
+$t-8,\dots,t-1$;
+\item learned padding tokens where the history reaches before the episode start.
+\end{itemize}
+Action token $i$ attends to all condition tokens and to action tokens $\le i$; the flow time of each action token
+enters through adaptive layer norm. The actor is trained with block-wise rectified flow
+\cite{liu2022flow,lipman2023flow}, with an independent time $\tau_i\sim\mathcal U(0,1)$ per block as in diffusion
+forcing \cite{chen2024diffusion}:
+\begin{equation}
+x_i=(1-\tau_i)\,a_i+\tau_i\,\epsilon_i,\qquad
+\mathcal L_{\text{actor}}=\mathbb E\Big[\tfrac{1}{\sum_i m_i}\textstyle\sum_i m_i\,
+\big\|v_\theta(x,\tau\mid c)_i-(\epsilon_i-a_i)\big\|^2\Big],
+\end{equation}
+where $c$ is the condition and $m_i$ masks blocks after $R$. Sampling integrates the velocity from Gaussian noise
+($\tau=1$) to $\tau=0$ in 10 Euler steps, all blocks together. Training: 60k steps, batch 1{,}024, AdamW (lr
+$3\!\times\!10^{-4}$, $\beta=(0.9,0.95)$, weight decay 0.01), 2k warmup steps and cosine decay, EMA 0.999; we keep the
+EMA weights with the lowest validation flow loss (step 42k). The actor is trained from scratch on the latents of the
+frozen course encoder.
+
+\subsection{Joint finetune of encoder, world model and actor}\label{sec:joint}
+The course world model (SMWM) encodes each frame with a ViT to $z$ and predicts the next latent from the last three
+latents and the action blocks that follow them; an inverse-dynamics head recovers the action from consecutive
+latents. We initialize from the course's \texttt{smwm-c3} (after the course's on-policy Stage~4) and from the
+v3-FH actor, and train all three on the raw frames of the same 4{,}136 episodes, which we rebuild from the released
+Hugging Face shards. For an anchor $a$ with goal $a+K$, nine frames are encoded with gradients ($a-3,\dots,a+4$ and
+$a+K$), and
+\begin{equation}
+\mathcal L=\mathcal L_{\text{actor}}+\mathcal L_{\text{pred}}+\mathcal L_{\text{inv}},\qquad
+\mathcal L_{\text{pred}}=\frac1H\sum_{h=1}^{H}\big\|\hat z_{a+h}-z_{a+h}\big\|^2,\qquad
+\mathcal L_{\text{inv}}=\sum_{t}\big\|q_\psi(z_t,z_{t+1})-a_t\big\|^2 ,
+\end{equation}
+where $\hat z_{a+h}=f_\phi(\hat z_{a+h-3:a+h-1}, a_{a+h-3:a+h-1})$ is an open-loop autoregressive rollout of $H=4$
+blocks from the true context $z_{a-2:a}$, and $\mathcal L_{\text{inv}}$ covers the three pairs in $a-2,\dots,a+1$
+(it prevents the encoder from collapsing). We use a rollout loss rather than SMWM's teacher-forced loss because the
+deployed predictor is only accurate from a full three-frame context; teacher forcing on shorter contexts raised the
+16-block rollout error sixfold within 100 steps. Parameter groups: encoder lr $3\!\times\!10^{-5}$, world model
+$10^{-4}$, actor $3\!\times\!10^{-4}$; 20k steps, batch 256, 1k warmup and cosine decay, EMA 0.999, gradient norm
+clipped to 1 separately for the actor and the world model. BatchNorm layers stay in evaluation mode and the actor's
+latent normalization stays fixed, so the actor trains on the latents it sees when deployed. We use the EMA at the
+last step.
+
+\subsection{Planner (D-32-X4)}\label{sec:planner}
+At the start of an episode the agent encodes the subgoal images $g_1,\dots,g_M$ (and the first frame as $g_0$). At
+every frame it advances the active subgoal with the course rule
+\begin{equation}
+m\leftarrow m+1\quad\text{while}\quad \|z_t-g_m\|^2<\tau\,\|g_m-g_{m-1}\|^2,\qquad \tau=0.25 .
+\end{equation}
+Every 4 blocks it samples $N=32$ chunks $A^{(n)}\sim\pi_\theta(\cdot\mid z_t,g_m,\text{history})$, rolls each out
+with the world model for 16 blocks from the last three latents and the two blocks between them, and keeps
+\begin{equation}
+n^\star=\arg\min_n\; s_n,\qquad s_n=\min_{1\le j\le 16}\big\|\hat z^{(n)}_{t+j}-g_m\big\|^2 ,
+\end{equation}
+the chunk that comes closest to the active subgoal at any point of its rollout (the course planner scores only the
+last block). It executes blocks 1--4 of $A^{(n^\star)}$ one per call; every frame in between is still encoded,
+advances the subgoal and fills the actor's history.
+
+\subsection{Privileged information and extra data}
+\begin{itemize}
+\setlength\itemsep{1pt}
+\item \textbf{Test time: none.} The agent reads only the rendered frames, the course subgoal images and its own past
+actions. It does not read simulator state, rebuild the scene, or use a scripted controller.
+\item \textbf{Training data:} only the course's released dataset. The episode filter uses the dataset's own
+per-episode labels ($\sigma$ and the number of boxes placed), recorded by the scripted teacher. The joint finetune
+re-reads the raw frames of the same episodes.
+\item \textbf{Subgoals:} the course's \texttt{scripted-val300-every80/goals.npz}, as used by the baseline planner.
+\item \textbf{Selection:} no model was trained on the 300 benchmark scenes, but some choices were made on subsets of
+them: the joint-finetune variant and the chunk length (4 blocks) on the first 100 scenes, and earlier planner
+variants on 20 of them. All reported benchmark numbers cover all 300.
+\item \textbf{Analysis-only experiments} (\S\ref{sec:analysis}) used extra simulator rollouts: simulator branching to
+measure which candidates really drop a box, and new validation-split scenes (seeds from 600000) for self-imitation,
+the collapse diagnostics and early stopping. Self-imitation also collected on 93 of the first 100 benchmark scenes;
+its actor was not kept. None of this is part of the submitted agent.
+\end{itemize}
+
+%=====================================================================================================================
+\section{Official results}
+%=====================================================================================================================
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+Agent & Mean boxes & Final & Success & $\ge$2 boxes & $\ge$3 boxes & 4 boxes & \texttt{agent\_s} (s/ep.) \\
+\midrule
+Course policy (course: 1.27) & 1.264 & 1.024 & 1.2\% & 36.8\% & 7.9\% & 1.8\% & 63.4 \\
+Course planner (course: 1.41) & 1.384 & 1.140 & 1.3\% & 40.2\% & 10.8\% & 1.9\% & 239.0 \\
+\textbf{Ours (D-32-X4)} & \textbf{3.032} & \textbf{2.480} & \textbf{31.6\%} & \textbf{93.1\%} & \textbf{72.2\%} &
+\textbf{38.6\%} & \textbf{58.0} \\
+\bottomrule
+\end{tabular}
+\caption{Official benchmark: 300 validation scenes $\times$ sample seeds 0, 2, 3 (900 episodes per row), official
+\texttt{evaluate.py}. We reran both baselines with the course commands; the course's numbers are in parentheses.
+\emph{Mean boxes} is the official metric (peak stack); \emph{final boxes} is the stack at the end of the episode.}
+\label{tab:official}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/official.pdf}
+\caption{Share of the 900 benchmark episodes whose peak stack reaches each height.}
+\label{fig:official}
+\end{figure}
+
+\textbf{Result.} The submitted agent reaches 3.032 Mean boxes, +1.648 \ci{+1.549}{+1.748} over our rerun of the
+course planner (paired by scene and seed; 95\% scene-bootstrap interval, 2{,}000 draws). Per sample seed it gives
+3.107, 3.037 and 2.953. It reaches three boxes in 72\% of episodes and four in 39\%, against 11\% and 2\% for the
+course planner (Figure~\ref{fig:official}).
+
+\textbf{Config.} Actor: v3-FH after the joint finetune. Encoder and world model: \texttt{smwm-c3} after the joint
+finetune. Planner: \texttt{-{}-kind D-32-X4} (32 samples, 16 imagined blocks, 4 executed blocks per sample). Subgoals:
+the course's \texttt{scripted-val300-every80}. The command is the Stage~5 command with our checkpoints and kind
+(Appendix~\ref{app:commands}); \texttt{evaluate.py} only gained the agent constructor.
+
+\textbf{Compute ratio.} Mean \texttt{agent\_s} per episode is 58.0\,s for our agent and 239.0\,s for the course
+planner, measured on the same GPU: a ratio of \textbf{0.24} (limit 3). Sampling every 4 blocks instead of every block
+cuts the actor and world-model calls by four, which more than pays for the 32 samples.
+
+%=====================================================================================================================
+\section{Experiment A: with and without world-model ranking}
+%=====================================================================================================================
+
+We keep the final actor and world model and vary only the planner: one sample per decision (no world model) or 32
+samples ranked by the world model, executing 1 or 4 blocks per sample. All four runs use the full benchmark.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+Blocks per sample & Metric & No ranking (one sample) & World model ranks 32 & Ranking $-$ no ranking \\
+\midrule
+1 & Mean boxes & 2.932 & 2.943 & +0.011 \ci{$-$0.069}{+0.089} \\
+1 & Final boxes & 2.340 & 2.460 & +0.120 \ci{+0.021}{+0.216} \\
+\midrule
+4 & Mean boxes & 2.873 & \textbf{3.032} & +0.159 \ci{+0.076}{+0.238} \\
+4 & Final boxes & 2.334 & \textbf{2.480} & +0.146 \ci{+0.048}{+0.243} \\
+\bottomrule
+\end{tabular}
+\caption{Experiment A on the full benchmark (900 episodes per cell), final actor and world model. The four agents
+are \texttt{-{}-kind} D1-RANDOM, D-32 (1 block) and D1-RANDOM-X4, D-32-X4 (4 blocks; the submitted agent). Differences
+are paired by scene and seed with 95\% scene-bootstrap intervals.}
+\label{tab:expA}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/chunk.pdf}
+\caption{Chunk length sweep on the first 100 benchmark scenes $\times$ seeds 0, 2, 3 (300 episodes per point). Left
+and middle: Mean boxes and final boxes against the number of blocks executed per sample. Right: Mean boxes against
+planning compute (actor and world-model time per episode). This sweep chose $k=4$.}
+\label{fig:chunk}
+\end{figure}
+
+\textbf{Result.} When the agent replans every block, ranking 32 samples does not raise Mean boxes (+0.011) but keeps
+more boxes at the end (+0.120 final). When each sample runs open loop for 4 blocks, ranking adds +0.159 Mean boxes.
+Without ranking, longer open-loop execution hurts: on the 100-scene sweep (Figure~\ref{fig:chunk}) final boxes fall
+from 2.55 at $k=1$ to 2.01 at $k=16$, and Mean boxes from 3.02 to 2.47. With ranking, every $k$ up to 16 stays within noise of
+the $k=1$ level, and $k=4$ is best.
+
+\textbf{Reading.} When the planner replans every block, a bad sample is replaced half a second later, so ranking adds
+little. Once a sample is committed for several blocks, filtering out bad samples is what keeps the closed loop at
+its $k=1$ quality. This supports H2's first half, and it is what makes the submitted agent cheap: $k=4$ with ranking
+is both the best and uses about a quarter of the planning compute of ranking at every block (36 vs.\ 161\,s per
+episode; Figure~\ref{fig:chunk}, right).
+
+%=====================================================================================================================
+\section{Experiment B: evidence for each stage we changed}
+%=====================================================================================================================
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/stages.pdf}
+\caption{Each stage on the full benchmark (900 episodes per row). Top: the actor alone, one sample per block, no
+world model. Bottom: the submitted planner before and after the joint finetune. Bars are 95\% scene-bootstrap
+intervals.}
+\label{fig:stages}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccc}
+\toprule
+Stage (each row against the row above) & $\Delta$ Mean boxes & $\Delta$ Final & $\Delta$ Success \\
+\midrule
+Goal conditioning: course policy + zero-initialized goal adapter, finetuned on all low-noise episodes (v2) &
++1.168 \ci{+1.057}{+1.268} & +0.687 & +15.7\pp \\
+Success-only data, action history, trained from scratch (v3) & +0.426 \ci{+0.330}{+0.520} & +0.670 & +11.6\pp \\
+Frame history: 3 past latents, 8 past action blocks (v3-FH) & +0.098 \ci{+0.017}{+0.181} & +0.077 & +4.2\pp \\
+Joint finetune, actor alone & $-$0.023 \ci{$-$0.107}{+0.063} & $-$0.118 & $-$6.1\pp \\
+\midrule
+Joint finetune, with the submitted planner (D-32-X4) & +0.090 \ci{+0.004}{+0.179} & +0.029 & $-$0.8\pp \\
+\bottomrule
+\end{tabularx}
+\caption{Paired differences between consecutive stages (900 episode pairs each). Absolute values are in
+Figure~\ref{fig:stages}.}
+\label{tab:expB}
+\end{table}
+
+\textbf{Actor stages.} Goal conditioning nearly doubles Mean boxes (1.26 $\to$ 2.43), and distilling a new actor
+from complete stacks with an action history adds 0.43 more, with final boxes +0.67. Frame history adds a smaller,
+still significant +0.10. The actor alone, with no world model, reaches 2.96, more than double the course planner.
+This supports H1: the proposals were the bottleneck.
+
+\textbf{Joint finetune.} On its own the joint finetune does not improve the actor: Mean boxes are unchanged and
+actor-alone success falls 6.1 points. Its gain is in the world model. Offline, on held-out teacher episodes, the
+16-block rollout error falls from 0.0209 to 0.0049 (4.3$\times$), while the latents do not collapse (variance 0.166
+$\to$ 0.131, effective rank 42.1 $\to$ 42.1) and the actor's flow loss returns to its start (0.1716 $\to$ 0.1718). In closed loop, the submitted
+planner gains +0.090 Mean boxes after the joint finetune, whereas with the course world model the same planner adds
+nothing over the actor alone (2.942 vs.\ 2.956, $-$0.013 \ci{$-$0.103}{+0.076}). So the ranking in Experiment~A
+works because of the finetuned world model, which supports the second half of H2.
+
+%=====================================================================================================================
+\section{Analysis}\label{sec:analysis}
+%=====================================================================================================================
+
+\subsection{Failure cases}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/failures.pdf}
+\caption{Submitted agent, 900 benchmark episodes. Left: peak against final stack height (counts). Right: share of
+episodes that end below their peak, by peak height.}
+\label{fig:failures}
+\end{figure}
+
+\textbf{The agent builds towers it does not keep.} Final boxes trail Mean boxes by 0.55 (3.03 vs.\ 2.48). Losses are
+worst for three-box towers: 70\% of the episodes that reach three end lower, most of them at two
+(Figure~\ref{fig:failures}). Once four boxes are stacked, 82\% stay. We replayed 11 benchmark episodes that ended below their peak,
+from a close variant of the agent (same actor and world model; each chunk runs up to its closest imagined block):
+\begin{itemize}
+\setlength\itemsep{1pt}
+\item \textbf{The tower falls right after a release} (6 of the 9 replays that again ended below peak). The boxes are
+stacked with growing offsets and tilts; the tower stands while the hand holds the top box and collapses 0.1--1\,s
+after release. This happens with 1-block chunks as well as during long open-loop chunks.
+\item \textbf{No recovery.} The subgoal index never moves back, so after a collapse the agent keeps chasing the last
+subgoals. About 330 steps remain after a typical fourth-box collapse, while one box takes 300--400 steps to stack.
+\item \textbf{Other cases:} a box that ends half on the box below and half on the table (no longer counted), and one
+scoring artifact where the hand touches the only tower box in the last steps.
+\end{itemize}
+
+\subsection{What did not work}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.6cm}}
+\toprule
+Idea & Setting & Result \\
+\midrule
+Goal-intent loss in the joint finetune &
+Same recipe plus a $\beta$-NLL loss \cite{seitzer2022pitfalls} of the action under a Gaussian
+$q(a_t\mid z_t,z_{\text{goal}})$ that shapes the encoder. 100 benchmark scenes $\times$ 3 seeds. &
+Mean boxes $-$0.44 to $-$0.49 against the control for all three planners (all intervals exclude 0). \\
+Self-imitation &
+Collect the actor's own successes (1{,}217 of 3{,}944 episodes), add them to the teacher data, finetune; test on
+the same 986 scenes with new seeds. &
+Success $-$4.0\pp{} \ci{$-$5.7}{$-$2.3}, final $-$0.11. Stopped after one round. \\
+Planner scores that try to keep the tower &
+v2 actor, 20 scenes $\times$ 3 seeds: team members' trajectory, end-state, hold and 2--8\,s endpoint scores, and a
+learned drop-risk penalty. &
+None beats plain goal distance (2.867): 1.317--2.800. Hold variants +0.000 and +0.033 \ci{0.000}{+0.083} in a
+separate batch. Drop risk: $-$0.258 \ci{$-$0.483}{$-$0.025}. \\
+Early stop &
+Freeze the hand once a regressor on the current frame predicts that continuing loses more than 0.2 boxes (two
+decisions in a row). Full benchmark, actor alone. &
+Final +0.052 \ci{+0.023}{+0.084} but Mean boxes $-$0.036 \ci{$-$0.051}{$-$0.022}: worse on the official metric. \\
+\bottomrule
+\end{tabularx}
+\caption{Ideas we tested and did not keep.}
+\label{tab:negative}
+\end{table}
+
+\textbf{Goal-intent loss.} The intent head learns its target better (NLL $-0.454$ vs.\ $-0.215$), but it reshapes the
+latent space: the latent variance rises 1.7$\times$ and the world model's rollout error ends twice the control's.
+Better intent prediction does not compensate for a worse world model and a shifted actor input.
+
+\textbf{Self-imitation.} The actor's own successes are lower-quality demonstrations than the teacher's: the
+finetuned actor is worse on every one of the 11 scene groups. Imitating complete teacher stacks was the stronger
+signal.
+
+\textbf{Why scoring for retention fails.} The failure analysis suggests choosing actions that keep the tower. We
+measured whether that is possible with simulator branching. On 84 new validation scenes, from 4{,}738 states of our
+agent that held a tower of at least two boxes, we executed all 32 sampled candidates in the simulator for 16 blocks.
+The current frame alone predicts a drop in the next 16 decisions well (AUC 0.93; 0.87--0.90 just before a release),
+but among the candidates of one decision our world models rank the ones that really drop only weakly
+(within-decision AUC 0.60, and 0.64--0.65 after finetuning them on 1{,}268 on-policy episodes with collapses), against
+0.91 when the real future frames are scored. Moreover, 3{,}584 of the 5{,}337 dropping candidates sit in decisions
+where all 32 drop, so no ranking could avoid them. Planner scores alone cannot fix the retention problem.
+
+\textbf{Early stop.} Since the risk is visible in the current frame, we tried stopping instead of choosing. It keeps
+more boxes at the end, but it also stops episodes that would still have gone higher, so the official metric (the
+peak) goes down. For the submitted planner the rule already failed its held-out check, so we did not deploy it.
+
+%=====================================================================================================================
+\section{Conclusion}
+%=====================================================================================================================
+
+The largest gain came from the proposals: a goal-conditioned actor distilled from complete stacks more than doubles
+Mean boxes. World-model ranking matters once the agent commits to multi-block chunks, and only after the world model
+is finetuned on the actor's data; together they give 3.03 Mean boxes at a quarter of the baseline planner's compute.
+The remaining gap is retention: two in five episodes end below their peak, mostly because the tower falls right
+after a release, and neither planner
+scores nor stopping fixed it. A recovery behavior (restacking after a collapse) or training signal on placement
+stability would be the next step.
+
+%=====================================================================================================================
+\section*{Code and reproducibility}
+%=====================================================================================================================
+
+Code:\\ \coderepo.
+\begin{itemize}
+\setlength\itemsep{0pt}
+\item The repository README describes the submitted config and the training commands.
+\item \texttt{report/runs.json} lists every benchmark run: checkpoint paths, SHA-256 hashes, agent kind and configs.
+\item \texttt{report/results/val300/} holds the \texttt{evaluate.py} JSON files of all ten runs in this report.
+\item \texttt{report/make\_tables.py} computes every table entry from them; \texttt{report/final/make\_figures.py}
+draws the figures.
+\item Appendix~\ref{app:commands} gives the command behind each number.
+\end{itemize}
+
+%=====================================================================================================================
+\section*{AI-use statement}
+%=====================================================================================================================
+
+We used Claude Code (Anthropic) for code and writing. For code, it wrote and debugged the training, planning and
+evaluation code and the scripts that run the benchmark and compute the tables and figures. For writing, it drafted
+the repository documentation, the experiment notes and this report. Team members reviewed and revised its output.
+Every number in this report is computed by scripts in the repository from the JSON files written by the official
+\texttt{evaluate.py}.
+
+\begin{thebibliography}{9}\small
+\bibitem{chen2024diffusion} B.~Chen, D.~Mart\'{\i} Mons\'o, Y.~Du, M.~Simchowitz, R.~Tedrake, V.~Sitzmann.
+Diffusion Forcing: Next-token prediction meets full-sequence diffusion. \emph{NeurIPS}, 2024.
+\bibitem{lipman2023flow} Y.~Lipman, R.~T.~Q.~Chen, H.~Ben-Hamu, M.~Nickel, M.~Le. Flow matching for generative
+modeling. \emph{ICLR}, 2023.
+\bibitem{liu2022flow} X.~Liu, C.~Gong, Q.~Liu. Flow straight and fast: Learning to generate and transfer data with
+rectified flow. \emph{ICLR}, 2023.
+\bibitem{seitzer2022pitfalls} M.~Seitzer, A.~Tavakoli, D.~Antic, G.~Martius. On the pitfalls of heteroscedastic
+uncertainty estimation with probabilistic neural networks. \emph{ICLR}, 2022.
+\end{thebibliography}
+
+\appendix
+%=====================================================================================================================
+\section{Commands behind each number}\label{app:commands}
+%=====================================================================================================================
+
+Every benchmark number comes from one command per sample seed $s\in\{0,2,3\}$:
+\begin{Verbatim}[fontsize=\footnotesize]
+python -m assignment.training.planning.evaluate <POLICY> --world-model <WM> --kind <KIND> \
+    [--goals dataset/goals/scripted-val300-every80/goals.npz] [--configs '<CONFIGS>'] \
+    --scenes 300 --target-count 4 --horizon 1795 --sample-seeds <s> --gpus 0 --workers 16
+\end{Verbatim}
+\texttt{python report/run\_benchmark.py -{}-job <RUN>} runs all three seeds of a run after checking the checkpoint
+hashes; \texttt{python report/make\_tables.py -{}-dir report/results/val300} rebuilds every table.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{lllll}
+\toprule
+Run & Policy & World model & \texttt{-{}-kind} & Used in \\
+\midrule
+\texttt{main} & joint actor & joint WM & \texttt{D-32-X4} & Tab.~\ref{tab:official}, \ref{tab:expA},
+\ref{tab:expB}; Fig.~\ref{fig:official}, \ref{fig:stages}, \ref{fig:failures} \\
+\texttt{baseline-planner} & course policy & course WM & \texttt{goal}$^\dagger$ & Tab.~\ref{tab:official} \\
+\texttt{baseline-policy} & course policy & course WM & \texttt{df}$^\ddagger$ & Tab.~\ref{tab:official},
+\ref{tab:expB}; Fig.~\ref{fig:official}, \ref{fig:stages} \\
+\texttt{joint-d1} & joint actor & joint WM & \texttt{D1-RANDOM} & Tab.~\ref{tab:expA}, \ref{tab:expB};
+Fig.~\ref{fig:stages} \\
+\texttt{joint-d1-x4} & joint actor & joint WM & \texttt{D1-RANDOM-X4} & Tab.~\ref{tab:expA} \\
+\texttt{joint-d32} & joint actor & joint WM & \texttt{D-32} & Tab.~\ref{tab:expA} \\
+\texttt{v2-d1} & v2 actor & course WM & \texttt{A1} & Tab.~\ref{tab:expB}; Fig.~\ref{fig:stages} \\
+\texttt{v3-d1} & v3 actor & course WM & \texttt{D1-RANDOM} & Tab.~\ref{tab:expB}; Fig.~\ref{fig:stages} \\
+\texttt{v3fh-d1} & v3-FH actor & course WM & \texttt{D1-RANDOM} & Tab.~\ref{tab:expB}; Fig.~\ref{fig:stages} \\
+\texttt{v3fh-x4} & v3-FH actor & course WM & \texttt{D-32-X4} & Tab.~\ref{tab:expB}; Fig.~\ref{fig:stages} \\
+\bottomrule
+\end{tabular}
+\caption{Benchmark runs. $^\dagger$\texttt{-{}-configs '\{"candidates":16,"generate":16,"execute":1,"tau":0.25\}'};
+$^\ddagger$\texttt{-{}-configs '\{"generate":16,"execute":1\}'}; \texttt{df} runs without \texttt{-{}-goals}. Course policy: \texttt{policy/df-smwm-c1-sigma04/policy.pt}; course WM:
+\texttt{jepa/smwm-c3/model.pt}. Our checkpoints and their hashes are listed in \texttt{report/runs.json}. The
+\texttt{-{}-kind} values are defined in \texttt{assignment/training/planning/variants.py}.}
+\label{tab:runs}
+\end{table}
+
+\textbf{Training commands} (Slurm wrappers in \texttt{scripts/}; each header lists its inputs):
+\begin{Verbatim}[fontsize=\footnotesize]
+# v3-FH actor (Section 2.2)
+sbatch --export=ALL,TASK_ROOT=$PWD,ACTOR=v3fh,SELECT=val_loss,RUN_NAME=v3fh-s0 \
+    scripts/train_distill_actor.sbatch
+# raw frames of the actor episodes, then the joint finetune (Section 2.3)
+sbatch --export=ALL,TASK_ROOT=$PWD scripts/extract_v3_frames.sbatch
+sbatch --export=ALL,TASK_ROOT=$PWD,INTENT=0 scripts/train_joint.sbatch
+\end{Verbatim}
+
+\textbf{Other numbers.} Each of the following has a notes folder with its plan, commands, results and evidence
+files; \texttt{report/EVIDENCE.md} maps each number in this report to its source.
+\begin{itemize}
+\setlength\itemsep{0pt}
+\item 100-scene chunk sweep (Figure~\ref{fig:chunk}): \texttt{notes/v3/chunk}.
+\item Joint finetune, offline metrics and the goal-intent arm: \texttt{notes/v3/joint}.
+\item Self-imitation: \texttt{notes/v3/self-imitation}.
+\item Collapse diagnostics and the branch ranking test: \texttt{notes/v3/wm-collapse}.
+\item Early stop: \texttt{notes/v3/early-stop}.
+\item Planner scores of the v2 actor: \texttt{notes/v2/integration}, \texttt{notes/v2/drop-risk},
+\texttt{notes/v2/drop-risk2}.
+\item Failure replays: \texttt{notes/v3/official}.
+\end{itemize}
+
+\end{document}
