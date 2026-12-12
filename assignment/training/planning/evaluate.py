@@ -75,7 +75,7 @@ def make_agent(kind, checkpoint, world_model, config):
                       'A4-32-T1-L4', 'A4-32-T1-H8', 'A4-32-T1-H12',
                       'A4-32-T1-L4-HOLD', 'A4-32-T1-HOLD-MEAN',
                       'A4-32-T1-HOLD-WORST', 'A4-32-T1-IDLE',
-                      'A4-32-T1-LOWACT', 'A4-32-T1-GATED', 'A5-16', 'A5-32'):
+                      'A4-32-T1-LOWACT', 'A4-32-T1-GATED', 'A5-16', 'A5-32', 'G-16', 'G-32'):
             from assignment.training.planning.goal_actor import GoalActorAgent
             _worker[key] = GoalActorAgent(checkpoint, 'cuda', mode=kind, **kwargs)
         else:
@@ -108,7 +108,7 @@ def run_episode(job):
                 'A4-32-T1-L4', 'A4-32-T1-H8', 'A4-32-T1-H12',
                 'A4-32-T1-L4-HOLD', 'A4-32-T1-HOLD-MEAN',
                 'A4-32-T1-HOLD-WORST', 'A4-32-T1-IDLE',
-                'A4-32-T1-LOWACT', 'A4-32-T1-GATED', 'A5-16', 'A5-32'):
+                'A4-32-T1-LOWACT', 'A4-32-T1-GATED', 'A5-16', 'A5-32', 'G-16', 'G-32'):
         goal_frames, init_frame = scene_goal_frames(goals, seed)
         agent.reset(goal_frames, init_frame, episode_seed)
     else:
@@ -169,7 +169,7 @@ def main():
                                      'A4-32-T1-H8', 'A4-32-T1-H12',
                                      'A4-32-T1-L4-HOLD', 'A4-32-T1-HOLD-MEAN',
                                      'A4-32-T1-HOLD-WORST', 'A4-32-T1-IDLE',
-                                     'A4-32-T1-LOWACT', 'A4-32-T1-GATED', 'A5-16', 'A5-32'), default='df')
+                                     'A4-32-T1-LOWACT', 'A4-32-T1-GATED', 'A5-16', 'A5-32', 'G-16', 'G-32'), default='df')
     p.add_argument('--goals', type=Path, default=None, help='goals.npz from assignment.training.planning.goals (--kind goal)')
     p.add_argument('--configs', nargs='+', default=['{}'], help='JSON agent kwargs, e.g. {"generate": 16, "execute": 1}')
     p.add_argument('--split', default='val')
