@@ -1,0 +1,56 @@
+{
+  "code_commit": "0a6162abcd9d703dd7c9d2ea7943eeebc94767a9",
+  "slurm_job": 1606178,
+  "restarts": 12,
+  "stages": {
+    "stage1": {
+      "checkpoint": "stage1/policy.pt",
+      "sha256": "0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792",
+      "model_type": "goal-adaln-policy-v1",
+      "step": 50000,
+      "cumulative_step": 50000,
+      "prior_optimizer_steps": 0,
+      "include_tail": false,
+      "lr": 3e-05,
+      "steps": 50000,
+      "init_sha256": "8e1e0cea81ab55d0b2223ea28fa70c429227522f2543b98c43f3ae05048788f3",
+      "selection": "final_step_ema",
+      "resumes": 7
+    },
+    "stage2": {
+      "checkpoint": "stage2/policy.pt",
+      "sha256": "c78a4f3f4e66cb8240e646761086cc2aaa7d2fafefc5ddcdedeab1c2a029ab68",
+      "model_type": "goal-adaln-policy-v1",
+      "step": 50000,
+      "cumulative_step": 100000,
+      "prior_optimizer_steps": 50000,
+      "include_tail": false,
+      "lr": 0.0001,
+      "steps": 50000,
+      "init_sha256": "0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792",
+      "selection": "final_step_ema",
+      "resumes": 5
+    },
+    "tail": {
+      "checkpoint": "tail/step-020000.pt",
+      "sha256": "0f18cb79c140a9da35d63877089edbc0b796855c156e1c522a62fc00aa94e86c",
+      "model_type": "goal-adaln-policy-v1",
+      "step": 20000,
+      "cumulative_step": 120000,
+      "prior_optimizer_steps": 100000,
+      "include_tail": true,
+      "lr": 0.0001,
+      "steps": 50000,
+      "init_sha256": "c78a4f3f4e66cb8240e646761086cc2aaa7d2fafefc5ddcdedeab1c2a029ab68",
+      "selection": "final_step_ema",
+      "resumes": 0
+    }
+  },
+  "nodes": [
+    "al-l40s-0.grasp.maas",
+    "kd-a40-0.grasp.maas",
+    "kd-l40-0.grasp.maas",
+    "ll-l40-0.grasp.maas"
+  ],
+  "evaluated_checkpoint": "tail/step-020000.pt"
+}

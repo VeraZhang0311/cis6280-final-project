@@ -1,0 +1,59 @@
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=ll-l40-0.grasp.maas RESTART_COUNT=0 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40, 46068 MiB
+[2026-12-12T06:13:15.990] error: *** JOB 1606178 ON ll-l40-0.grasp.maas CANCELLED AT 2026-12-12T06:13:15 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=ll-l40-0.grasp.maas RESTART_COUNT=1 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40, 46068 MiB
+[2026-12-12T06:21:04.496] error: *** JOB 1606178 ON ll-l40-0.grasp.maas CANCELLED AT 2026-12-12T06:21:04 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=ll-l40-0.grasp.maas RESTART_COUNT=2 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40, 46068 MiB
+[2026-12-12T06:27:25.489] error: *** JOB 1606178 ON ll-l40-0.grasp.maas CANCELLED AT 2026-12-12T06:27:25 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=ll-l40-0.grasp.maas RESTART_COUNT=3 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40, 46068 MiB
+[2026-12-12T06:37:26.488] error: *** JOB 1606178 ON ll-l40-0.grasp.maas CANCELLED AT 2026-12-12T06:37:26 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-l40-0.grasp.maas RESTART_COUNT=4 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+[2026-12-12T06:45:29.003] error: *** JOB 1606178 ON kd-l40-0.grasp.maas CANCELLED AT 2026-12-12T06:45:28 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-a40-0.grasp.maas RESTART_COUNT=5 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA A40, 46068 MiB
+[2026-12-12T07:22:04.525] error: *** JOB 1606178 ON kd-a40-0.grasp.maas CANCELLED AT 2026-12-12T07:22:04 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=ll-l40-0.grasp.maas RESTART_COUNT=6 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40, 46068 MiB
+[2026-12-12T07:29:22.455] error: *** JOB 1606178 ON ll-l40-0.grasp.maas CANCELLED AT 2026-12-12T07:29:22 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-l40-0.grasp.maas RESTART_COUNT=7 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+== stage1 done: 0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage1/policy.pt
+[2026-12-12T07:55:32.442] error: *** JOB 1606178 ON kd-l40-0.grasp.maas CANCELLED AT 2026-12-12T07:55:32 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-l40-0.grasp.maas RESTART_COUNT=8 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+== stage1 done: 0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage1/policy.pt
+[2026-12-12T08:23:32.434] error: *** JOB 1606178 ON kd-l40-0.grasp.maas CANCELLED AT 2026-12-12T08:23:32 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-l40-0.grasp.maas RESTART_COUNT=9 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+== stage1 done: 0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage1/policy.pt
+[2026-12-12T08:44:26.417] error: *** JOB 1606178 ON kd-l40-0.grasp.maas CANCELLED AT 2026-12-12T08:44:26 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-l40-0.grasp.maas RESTART_COUNT=10 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+== stage1 done: 0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage1/policy.pt
+[2026-12-12T08:56:08.413] error: *** JOB 1606178 ON kd-l40-0.grasp.maas CANCELLED AT 2026-12-12T08:56:08 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=kd-a40-0.grasp.maas RESTART_COUNT=11 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA A40, 46068 MiB
+== stage1 done: 0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage1/policy.pt
+[2026-12-12T09:28:31.399] error: *** JOB 1606178 ON kd-a40-0.grasp.maas CANCELLED AT 2026-12-12T09:28:31 DUE TO PREEMPTION ***
+SLURM_JOB_ID=1606178 PARTITION=batch NODE=al-l40s-0.grasp.maas RESTART_COUNT=12 COMMIT=0a6162abcd9d703dd7c9d2ea7943eeebc94767a9
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+== stage1 done: 0d40d28ea9d3b8771242145898041629dadd015d1af26af78da7d7e976a90792  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage1/policy.pt
+== stage2 done: c78a4f3f4e66cb8240e646761086cc2aaa7d2fafefc5ddcdedeab1c2a029ab68  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/stage2/policy.pt
+== tail kept: 0f18cb79c140a9da35d63877089edbc0b796855c156e1c522a62fc00aa94e86c  /mnt/projects/ll/tianzizh/cis6280-emoo-adaln-20261212/checkpoints/goal-actor-adaln-s0/tail/step-020000.pt
