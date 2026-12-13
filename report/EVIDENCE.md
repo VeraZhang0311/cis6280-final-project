@@ -127,7 +127,8 @@ validation, step 0 → 20,000: 16-block WM rollout error 0.0209 → 0.0049; late
 4. **Early stop.** Freeze the arm once a head on the current frame predicts that continuing will lose boxes. On the
    300 scenes with the final pair and D1-RANDOM it raises final boxes by +0.052 [+0.023, +0.084] but lowers Mean
    boxes by −0.036 [−0.051, −0.022], the official metric; for D-32-X4 the rule fails its held-out check (−0.015).
-   Not used. [notes/v3/early-stop](../notes/v3/early-stop/README.md)
+   Not used. [notes/v3/early-stop](../notes/v3/early-stop/README.md); reports in
+   [results/early-stop/](results/early-stop/README.md).
 
 Not selected, but documented: on-policy WM finetuning (v2 A5: lower MSE, no ranking gain,
 [notes/v2/a5](../notes/v2/a5/RESULTS.md)); the oracle decomposition of A4-32
